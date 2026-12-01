@@ -1,0 +1,182 @@
+{
+  "project_title": "Lojistik ve Rota Optimizasyonu Ekipman & Kapasite Veri Seti",
+  "version": "1.0.0",
+  "author": "OSTİM Teknik Üniversitesi Lojistik Bölümü & Harvard CS50 AI",
+  "road_equipment": [
+    {
+      "id": "trailer_curtain_standard",
+      "name": "Standart Tenteli Dorse",
+      "volume_m3": 90,
+      "max_payload_kg": 24000,
+      "euro_pallets_80x120": 33,
+      "usage_mode": "Karayolu (FTL / LTL Genel Kargo)",
+      "category": "standard"
+    },
+    {
+      "id": "trailer_mega",
+      "name": "Mega Dorse",
+      "volume_m3": 100,
+      "max_payload_kg": 24000,
+      "euro_pallets_80x120": 33,
+      "usage_mode": "Karayolu (Hacimli Hafif Yük)",
+      "category": "high_volume"
+    },
+    {
+      "id": "trailer_frigo",
+      "name": "Frigorifik Dorse",
+      "volume_m3": 85,
+      "max_payload_kg": 22000,
+      "euro_pallets_80x120": 33,
+      "usage_mode": "Karayolu (Soğuk Zincir / Isı Kontrollü)",
+      "category": "temperature_controlled",
+      "required_for": ["Soğuk Zincir", "Gıda", "Bozulabilir"]
+    },
+    {
+      "id": "trailer_container_chassis",
+      "name": "Konteyner Dorsesi (Şasi)",
+      "volume_m3_min": 33.2,
+      "volume_m3_max": 76.3,
+      "max_payload_kg_min": 26000,
+      "max_payload_kg_max": 30000,
+      "euro_pallets_80x120": [11, 22, 25],
+      "usage_mode": "İntermodal / Liman Ön ve Son Taşıma",
+      "category": "intermodal_chassis",
+      "note": "Kendi kapalı hacmi yoktur, deniz/demiryolu konteynerlerini liman ile depo arasında karayolunda taşır."
+    },
+    {
+      "id": "trailer_flatbed",
+      "name": "Sal Dorse (Açık Kasa)",
+      "volume_m3": "Açık Kasa (Üst/Yan Sınır Yok)",
+      "max_payload_kg": 26000,
+      "euro_pallets_80x120": 33,
+      "usage_mode": "Karayolu (Gabari Dışı, Demir-Çelik, Ağır Makine)",
+      "category": "oversized"
+    },
+    {
+      "id": "trailer_tipper",
+      "name": "Hafriyat Dorsesi (Damperli)",
+      "volume_m3": 32,
+      "max_payload_kg": 27000,
+      "euro_pallets_80x120": "Uygun Değil (Dökme Yük)",
+      "usage_mode": "Karayolu / Şantiye (Kum, Çakıl, Maden)",
+      "category": "bulk_dry"
+    },
+    {
+      "id": "trailer_chemical_tanker",
+      "name": "Kimyasal Tanker Dorse",
+      "volume_m3": 38,
+      "max_payload_kg": 26000,
+      "euro_pallets_80x120": "Uygun Değil (Dökme Sıvı)",
+      "usage_mode": "Karayolu (ADR / Endüstriyel Kimyasal)",
+      "category": "adr_liquid"
+    },
+    {
+      "id": "trailer_liquid_food_fuel",
+      "name": "Sıvı Taşıma Dorsesi (Gıda / Akaryakıt Tankeri)",
+      "volume_m3": 40,
+      "max_payload_kg": 26500,
+      "euro_pallets_80x120": "Uygun Değil (Dökme Sıvı)",
+      "usage_mode": "Karayolu (Su, Süt, Sıvı Yağ, Akaryakıt)",
+      "category": "food_fuel_liquid"
+    },
+    {
+      "id": "truck_rigid_10wheeler",
+      "name": "Kamyon (10 Teker / Kırkayak)",
+      "volume_m3": 55,
+      "max_payload_kg": 20000,
+      "euro_pallets_80x120": 22,
+      "usage_mode": "Şehir İçi / Kısa Mesafe Dağıtım",
+      "category": "rigid_truck"
+    }
+  ],
+  "container_chassis_rules": {
+    "algorithm_matching_rule": "Rota motorunda çok modlu (Denizyolu + Karayolu) veya (Demiryolu + Karayolu) seçim yapıldığında ön taşıma (pre-carriage) ve son taşıma (on-carriage) bacaklarına otomatik olarak Konteyner Dorsesi (Şasi) atanmalıdır.",
+    "configurations": [
+      {
+        "type": "single_20dc",
+        "name": "Tekli 20' DC Konfigürasyonu",
+        "description": "1 adet 20' DC konteyner taşır",
+        "volume_m3": 33.2,
+        "max_payload_kg": 28000,
+        "euro_pallets": 11
+      },
+      {
+        "type": "double_20dc",
+        "name": "İkili 20' DC Konfigürasyonu",
+        "description": "Aynı şasi üzerinde 2 adet 20' DC konteyner birleştirilebilir",
+        "volume_m3": 66.4,
+        "max_payload_kg": 30000,
+        "euro_pallets": 22
+      },
+      {
+        "type": "single_40dc_hc",
+        "name": "40' DC / 40' HC Konfigürasyonu",
+        "description": "Standart veya High Cube 40' konteyner taşır",
+        "volume_m3": 76.3,
+        "max_payload_kg": 28500,
+        "euro_pallets": 25
+      }
+    ]
+  },
+  "main_carriage_units": {
+    "sea_and_rail": [
+      {
+        "code": "20_DC",
+        "name": "20' Standart Kuru Yük Konteyneri (Dry Container)",
+        "volume_m3": 33.2,
+        "max_payload_kg": 28000,
+        "euro_pallets": 11,
+        "ideal_for": "Ağır Yük, Maden, Çelik, Yoğun Malzeme"
+      },
+      {
+        "code": "40_DC",
+        "name": "40' Standart Kuru Yük Konteyneri",
+        "volume_m3": 67.7,
+        "max_payload_kg": 26500,
+        "euro_pallets": 25,
+        "ideal_for": "Standart Genel Kargo, Tekstil, Otomotiv Parçaları"
+      },
+      {
+        "code": "40_HC",
+        "name": "40' High Cube Konteyner (Yüksek Hacimli)",
+        "volume_m3": 76.3,
+        "max_payload_kg": 28500,
+        "euro_pallets": 25,
+        "ideal_for": "Hacimli ve Yüksek Yükler, Mobilya, Plastik"
+      }
+    ],
+    "air_cargo": [
+      {
+        "code": "AIR_WIDEBODY",
+        "name": "Kargo Uçağı (ULD / Geniş Gövde)",
+        "volume_m3_range": "100 - 600+ m³",
+        "max_payload_kg_range": "20.000 - 100.000 kg",
+        "container_types": "ULD Palet / ULD Konteyner",
+        "ideal_for": "Acil Yük, Yüksek Değerli Elektronik, Medikal"
+      }
+    ]
+  },
+  "chargeable_weight_rules": {
+    "road_freight": {
+      "cubic_meter_to_kg": 333,
+      "ldm_to_kg": 1750,
+      "formula": "Hacimsel Ağırlık = Hacim (m³) * 333; LDM Ağırlık = LDM * 1750",
+      "decision_rule": "max(Brüt Ağırlık, Hacimsel Ağırlık, LDM Ağırlığı)"
+    },
+    "sea_freight_lcl": {
+      "cubic_meter_to_kg": 1000,
+      "ratio": "1 m³ = 1000 kg (1 Ton)",
+      "formula": "Hacimsel Ağırlık = Hacim (m³) * 1000",
+      "decision_rule": "max(Brüt Ağırlık, Hacimsel Ağırlık)"
+    },
+    "air_freight": {
+      "cubic_meter_to_kg": 167,
+      "formula": "Hacimsel Ağırlık = (En * Boy * Yükseklik [cm]) / 6000 = Hacim (m³) * 167",
+      "decision_rule": "max(Brüt Ağırlık, Hacimsel Ağırlık)"
+    },
+    "bulk_liquid": {
+      "formula": "Toplam Kütle (kg) = Hacim (Litre) * Yoğunluk (kg/L)",
+      "decision_rule": "Hacim (m³) ve Azami Tonaj Sınırı Ayrı Ayrı Denetlenir"
+    }
+  }
+}

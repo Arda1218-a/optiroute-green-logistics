@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OptiRoute | Hızlı A→B Rota, Süre, CO₂ ve Yakıt Hesaplayıcı</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        :root {
+            --bg-dark: #04140d;
+            --bg-panel: #082317;
+            --bg-card: #0e3021;
+            --bg-card-hover: #133c2a;
+            --text-primary: #ecfdf5;
+            --text-secondary: #a7f3d0;
+            --text-muted: #6ee7b7;
+            --accent: #10b981;
+            --accent-bright: #34d399;
+            --info: #38bdf8;
+            --warning: #fbbf24;
+            --danger: #f87171;
+            --border: rgba(52, 211, 153, 0.22);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at top right, #082d1d 0%, var(--bg-dark) 55%);
+            color: var(--text-primary);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .page-shell {
+            max-width: 1260px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        .topbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 14px 20px;
+            background: rgba(8, 35, 23, 0.92);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            backdrop-filter: blur(8px);
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .brand-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, var(--accent), #047857);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            color: #fff;
+            box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+        }
+        .brand h1 { font-size: 1.12rem; font-weight: 700; letter-spacing: -0.01em; }
+        .brand p { font-size: 0.78rem; color: var(--text-muted); margin-top: 2px; }
+
+        .topbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .badge-pill {
+            font-size: 0.75rem;
+            padding: 6px 12px;
+            border-radius: 999px;
+            background: rgba(16, 185, 129, 0.14);
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            border: 1px solid var(--border);
+            background: var(--bg-card);
+            color: var(--text-primary);
+            padding: 9px 14px;
+            border-radius: 10px;
+            font-family: inherit;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.18s ease;
+        }
+        .btn:hover { background: var(--bg-card-hover); border-color: var(--accent-bright); }
+        .btn-primary {
+            background: linear-gradient(135deg, #10b981, #059669);
+            border-color: #34d399;
+            color: #022c22;
+            font-weight: 700;
+        }
+        .btn-primary:hover { filter: brightness(1.08); }
+        .btn-sm { padding: 6px 10px; font-size: 0.78rem; border-radius: 8px; }
+        .btn-danger {
+            background: rgba(248, 113, 113, 0.12);
+            border-color: rgba(248, 113, 113, 0.35);
+            color: #fecaca;
+        }
+        .btn-danger:hover { background: rgba(248, 113, 113, 0.24); }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 470px 1fr;
+            gap: 18px;
+            align-items: stretch;
+        }
+        @media (max-width: 980px) {
+            .main-grid { grid-template-columns: 1fr; }
+        }
+
+        .card {
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 18px;
+        }
+
+        .section-title {
+            font-size: 0.82rem;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--accent-bright);
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .filter-pills {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin-bottom: 14px;
+        }
+        .filter-pill {
+            padding: 5px 11px;
+            border-radius: 999px;
+            font-size: 0.76rem;
+            font-weight: 600;
+            border: 1px solid var(--border);
+            background: var(--bg-card);
+            color: var(--text-secondary);
+            cursor: pointer;
+        }
+        .filter-pill.active {
+            background: var(--accent);
+            color: #022c22;
+            border-color: var(--accent-bright);
+        }
+
+        .stops-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .stop-box {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 12px;
+            position: relative;
+        }
+        .stop-box-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+        }
+        .stop-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .dot-a { width: 10px; height: 10px; border-radius: 50%; background: #34d399; display: inline-block; }
+        .dot-mid { width: 10px; height: 10px; border-radius: 50%; background: #fbbf24; display: inline-block; }
+        .dot-b { width: 10px; height: 10px; border-radius: 50%; background: #38bdf8; display: inline-block; }
+
+        .picker-wrap { position: relative; }
+        .picker-input {
+            width: 100%;
+            padding: 9px 34px 9px 11px;
+            border-radius: 9px;
+            border: 1px solid var(--border);
+            background: rgba(4, 20, 13, 0.85);
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 0.85rem;
+            outline: none;
+        }
+        .picker-input:focus { border-color: var(--accent-bright); }
+        .picker-clear {
+            position: absolute;
+            right: 9px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 0.85rem;
+        }
+
+        .dropdown-list {
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: calc(100% + 4px);
+            max-height: 230px;
+            overflow-y: auto;
+            background: #061c12;
+            border: 1px solid var(--accent);
+            border-radius: 10px;
+            z-index: 1200;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+            display: none;
+        }
+        .dropdown-list.open { display: block; }
+        .dropdown-item {
+            padding: 8px 11px;
+            font-size: 0.81rem;
+            cursor: pointer;
+            border-bottom: 1px solid rgba(52, 211, 153, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .dropdown-item:hover { background: var(--bg-card-hover); }
+        .dropdown-item small { color: var(--text-muted); font-size: 0.72rem; white-space: nowrap; }
+
+        .selected-meta {
+            margin-top: 6px;
+            font-size: 0.74rem;
+            color: var(--text-muted);
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .mode-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-top: 14px;
+        }
+        .mode-btn {
+            padding: 10px 8px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: var(--bg-card);
+            color: var(--text-secondary);
+            font-family: inherit;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.18s;
+        }
+        .mode-btn.active {
+            background: rgba(16, 185, 129, 0.22);
+            border-color: var(--accent-bright);
+            color: #fff;
+            box-shadow: 0 0 0 1px var(--accent);
+        }
+
+        .params-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 12px;
+        }
+        .param-group label {
+            display: block;
+            font-size: 0.74rem;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+        .param-input, .param-select {
+            width: 100%;
+            padding: 8px 10px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: rgba(4, 20, 13, 0.85);
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 0.83rem;
+        }
+
+        .warning-banner {
+            margin-top: 12px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            background: rgba(251, 191, 36, 0.12);
+            border: 1px solid rgba(251, 191, 36, 0.4);
+            color: #fde68a;
+            font-size: 0.79rem;
+            line-height: 1.45;
+            display: none;
+        }
+
+        .map-card {
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            min-height: 460px;
+        }
+        #quickMap {
+            width: 100%;
+            flex: 1;
+            min-height: 420px;
+            border-radius: 12px;
+            background: #061c12;
+        }
+        .map-hint {
+            padding: 8px 6px 2px;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        /* ALT SONUÇ ALANI (4 ANA KPI KARTI) */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 14px;
+        }
+        @media (max-width: 900px) {
+            .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+        @media (max-width: 520px) {
+            .kpi-grid { grid-template-columns: 1fr; }
+        }
+
+        .kpi-card {
+            background: linear-gradient(160deg, var(--bg-card), var(--bg-panel));
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 16px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .kpi-label {
+            font-size: 0.76rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+        .kpi-value {
+            font-size: 1.65rem;
+            font-weight: 800;
+            color: #fff;
+            letter-spacing: -0.02em;
+        }
+        .kpi-sub {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        .legs-table-wrap {
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.83rem;
+        }
+        th, td {
+            text-align: left;
+            padding: 10px 12px;
+            border-bottom: 1px solid rgba(52, 211, 153, 0.14);
+        }
+        th {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text-muted);
+        }
+    </style>
+</head>
+<body>
+<div class="page-shell">
+    <header class="topbar">
+        <div class="brand">
+            <div class="brand-icon"><i class="fa-solid fa-route"></i></div>
+            <div>
+                <h1>Hızlı A → B Rota, Süre, CO₂ &amp; Yakıt Hesaplayıcı</h1>
+                <p>Ana filodan bağımsız, sade ve anlık küresel nokta-nokta hesaplama aracı (OurAirports + NGA Pub. 150)</p>
+            </div>
+        </div>
+        <div class="topbar-actions">
+            <span id="datasetBadge" class="badge-pill"><i class="fa-solid fa-database"></i> Veri yükleniyor...</span>
+            <a id="backToMainLink" href="/" class="btn"><i class="fa-solid fa-arrow-left"></i> Ana Sisteme Dön</a>
+        </div>
+    </header>
+
+    <div class="main-grid">
+        <!-- SOL: NOKTA SEÇİMİ -->
+        <div class="card">
+            <div class="section-title">
+                <span><i class="fa-solid fa-location-dot"></i> Nokta Seçimi (A → Duraklar → B)</span>
+                <button id="swapBtn" class="btn btn-sm" title="Başlangıç ve Varışı Değiştir"><i class="fa-solid fa-right-left"></i> Ters Çevir</button>
+            </div>
+
+            <div class="filter-pills">
+                <button class="filter-pill active" data-kind="all">Tümü</button>
+                <button class="filter-pill" data-kind="airport"><i class="fa-solid fa-plane"></i> Havalimanları</button>
+                <button class="filter-pill" data-kind="port"><i class="fa-solid fa-anchor"></i> Limanlar (Pub. 150)</button>
+                <button class="filter-pill" data-kind="depot"><i class="fa-solid fa-warehouse"></i> Depolar</button>
+            </div>
+
+            <div id="stopsStack" class="stops-stack"></div>
+
+            <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+                <button id="addStopBtn" class="btn btn-sm"><i class="fa-solid fa-plus"></i> Ara Durak Ekle</button>
+                <button id="presetEsbSydBtn" class="btn btn-sm"><i class="fa-solid fa-plane-departure"></i> Örnek: ESB → SYD</button>
+                <button id="presetMersinRotBtn" class="btn btn-sm"><i class="fa-solid fa-ship"></i> Örnek: Mersin → Rotterdam</button>
+            </div>
+
+            <div class="section-title" style="margin-top:16px; margin-bottom:6px;">
+                <span><i class="fa-solid fa-gauge-high"></i> Taşıma Modu &amp; Hesaplama Parametresi</span>
+            </div>
+
+            <div class="mode-grid">
+                <button class="mode-btn active" data-mode="air"><i class="fa-solid fa-plane"></i><br>Havayolu</button>
+                <button class="mode-btn" data-mode="sea"><i class="fa-solid fa-ship"></i><br>Denizyolu</button>
+                <button class="mode-btn" data-mode="road"><i class="fa-solid fa-truck"></i><br>Karayolu</button>
+            </div>
+
+            <div class="params-row">
+                <div class="param-group">
+                    <label for="cargoTonInput">Yük Ağırlığı (Ton)</label>
+                    <input id="cargoTonInput" type="number" min="0.5" max="500" step="0.5" value="20" class="param-input">
+                </div>
+                <div class="param-group">
+                    <label for="calcScaleSelect">Yakıt / CO₂ Ölçeği</label>
+                    <select id="calcScaleSelect" class="param-select">
+                        <option value="vehicle">Tam Araç / Sefer Bazlı</option>
+                        <option value="ton_share">Seçili Yük Payı (Ton·km)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="roadWarning" class="warning-banner"></div>
+
+            <button id="calcBtn" class="btn btn-primary" style="width:100%; justify-content:center; margin-top:14px; padding:12px;">
+                <i class="fa-solid fa-calculator"></i> Mesafe, Süre, CO₂ ve Yakıtı Hesapla
+            </button>
+        </div>
+
+        <!-- SAĞ: HARİTA -->
+        <div class="card map-card">
+            <div id="quickMap"></div>
+            <div class="map-hint">
+                <span><i class="fa-solid fa-circle-info"></i> İpucu: Haritadan bir yere tıklayarak da anlık özel nokta/durak ekleyebilirsiniz.</span>
+                <span id="routeSummaryBadge">Rota hazır</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ALT KISIM: 4 BÜYÜK SONUÇ KARTI -->
+    <section class="kpi-grid">
+        <div class="kpi-card">
+            <div class="kpi-label"><i class="fa-solid fa-road" style="color:var(--accent-bright)"></i> Toplam Kilometre</div>
+            <div id="kpiDistance" class="kpi-value">- km</div>
+            <div id="kpiDistanceSub" class="kpi-sub">Deniz / Hava mili karşılığı</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label"><i class="fa-solid fa-clock" style="color:var(--info)"></i> Toplam Süre</div>
+            <div id="kpiDuration" class="kpi-value">- sa</div>
+            <div id="kpiDurationSub" class="kpi-sub">Hava değişimleri hariç nominal seyir</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label"><i class="fa-solid fa-leaf" style="color:#4ade80"></i> Toplam CO₂ Emisyonu</div>
+            <div id="kpiCo2" class="kpi-value">- kg</div>
+            <div id="kpiCo2Sub" class="kpi-sub">Yakıt yanma faktörüne göre</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label"><i class="fa-solid fa-gas-pump" style="color:var(--warning)"></i> Tahmini Yakıt Gideri</div>
+            <div id="kpiFuel" class="kpi-value">- Litre</div>
+            <div id="kpiFuelSub" class="kpi-sub">Tüketim katsayısı detayı</div>
+        </div>
+    </section>
+
+    <!-- BACAK DÖKÜMÜ -->
+    <section class="card">
+        <div class="section-title" style="margin-bottom:8px;">
+            <span><i class="fa-solid fa-list-ol"></i> Durak Bazlı Bacak Dökümü</span>
+            <span id="formulaNote" style="font-size:0.73rem; text-transform:none; color:var(--text-muted); font-weight:500;"></span>
+        </div>
+        <div class="legs-table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Bacak</th>
+                        <th>Başlangıç → Varış</th>
+                        <th>Mesafe (km)</th>
+                        <th>Süre (Hava Değişimi Hariç)</th>
+                        <th>CO₂ (kg / ton)</th>
+                        <th>Yakıt (Litre)</th>
+                    </tr>
+                </thead>
+                <tbody id="legsTableBody"></tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const BUILTIN_POINTS = [{"id": "depot", "name": "Merkez Depo (OSTİM Lojistik Merkezi)", "city": "Ankara", "country_code": "TR", "country": "Türkiye", "lat": 39.9725, "lng": 32.7483, "type": "depot", "size": "L"}, {"id": "loc_1", "name": "İvedik OSB (Otomotiv Yan Sanayi)", "city": "Ankara", "country_code": "TR", "country": "Türkiye", "lat": 39.9912, "lng": 32.7567, "type": "depot", "size": "L"}, {"id": "loc_2", "name": "Ankara Lojistik Üssü (Kazan ALÜ)", "city": "Ankara", "country_code": "TR", "country": "Türkiye", "lat": 40.0886, "lng": 32.5833, "type": "depot", "size": "L"}, {"id": "loc_3", "name": "Sincan 1. OSB (Ağır Makine & İmalat)", "city": "Ankara", "country_code": "TR", "country": "Türkiye", "lat": 39.9481, "lng": 32.5619, "type": "depot", "size": "L"}, {"id": "loc_4", "name": "Esenboğa Kargo Terminali (Hava Kargo)", "city": "Ankara", "country_code": "TR", "country": "Türkiye", "lat": 40.1281, "lng": 32.995, "type": "depot", "size": "L"}, {"id": "loc_5", "name": "Akyurt Soğuk Hava Depoları (Gıda)", "city": "Ankara", "country_code": "TR", "country": "Türkiye", "lat": 40.1342, "lng": 33.0811, "type": "depot", "size": "L"}, {"id": "apt_esb", "iata": "ESB", "icao": "LTAC", "name": "Ankara Esenboğa Havalimanı", "city": "Ankara", "country_code": "TR", "country": "Türkiye", "lat": 40.1281, "lng": 32.9951, "type": "airport", "size": "L"}, {"id": "apt_ist", "iata": "IST", "icao": "LTFM", "name": "İstanbul Havalimanı (Kargo Hub)", "city": "İstanbul", "country_code": "TR", "country": "Türkiye", "lat": 41.2753, "lng": 28.7519, "type": "airport", "size": "L"}, {"id": "apt_saw", "iata": "SAW", "icao": "LTFJ", "name": "İstanbul Sabiha Gökçen Havalimanı", "city": "İstanbul", "country_code": "TR", "country": "Türkiye", "lat": 40.8986, "lng": 29.3092, "type": "airport", "size": "L"}, {"id": "apt_adb", "iata": "ADB", "icao": "LTBJ", "name": "İzmir Adnan Menderes Havalimanı", "city": "İzmir", "country_code": "TR", "country": "Türkiye", "lat": 38.2924, "lng": 27.157, "type": "airport", "size": "L"}, {"id": "apt_ayt", "iata": "AYT", "icao": "LTAI", "name": "Antalya Havalimanı", "city": "Antalya", "country_code": "TR", "country": "Türkiye", "lat": 36.8987, "lng": 30.8005, "type": "airport", "size": "L"}, {"id": "apt_ada", "iata": "COV", "icao": "LTDB", "name": "Çukurova Uluslararası Havalimanı (Mersin/Adana)", "city": "Mersin", "country_code": "TR", "country": "Türkiye", "lat": 36.8962, "lng": 35.0692, "type": "airport", "size": "L"}, {"id": "apt_syd", "iata": "SYD", "icao": "YSSY", "name": "Sydney Kingsford Smith Havalimanı", "city": "Sydney", "country_code": "AU", "country": "Avustralya", "lat": -33.9461, "lng": 151.1772, "type": "airport", "size": "L"}, {"id": "apt_mel", "iata": "MEL", "icao": "YMML", "name": "Melbourne Tullamarine Havalimanı", "city": "Melbourne", "country_code": "AU", "country": "Avustralya", "lat": -37.6733, "lng": 144.8433, "type": "airport", "size": "L"}, {"id": "apt_bne", "iata": "BNE", "icao": "YBBN", "name": "Brisbane Havalimanı", "city": "Brisbane", "country_code": "AU", "country": "Avustralya", "lat": -27.3842, "lng": 153.1175, "type": "airport", "size": "L"}, {"id": "apt_bos", "iata": "BOS", "icao": "KBOS", "name": "Boston Logan Uluslararası Havalimanı", "city": "Boston", "country_code": "US", "country": "ABD", "lat": 42.3656, "lng": -71.0096, "type": "airport", "size": "L"}, {"id": "apt_jfk", "iata": "JFK", "icao": "KJFK", "name": "New York John F. Kennedy Havalimanı", "city": "New York", "country_code": "US", "country": "ABD", "lat": 40.6413, "lng": -73.7781, "type": "airport", "size": "L"}, {"id": "apt_ord", "iata": "ORD", "icao": "KORD", "name": "Chicago O'Hare Uluslararası Havalimanı", "city": "Chicago", "country_code": "US", "country": "ABD", "lat": 41.9742, "lng": -87.9073, "type": "airport", "size": "L"}, {"id": "apt_mia", "iata": "MIA", "icao": "KMIA", "name": "Miami Uluslararası Havalimanı", "city": "Miami", "country_code": "US", "country": "ABD", "lat": 25.7959, "lng": -80.287, "type": "airport", "size": "L"}, {"id": "apt_lax", "iata": "LAX", "icao": "KLAX", "name": "Los Angeles Uluslararası Havalimanı", "city": "Los Angeles", "country_code": "US", "country": "ABD", "lat": 33.9416, "lng": -118.4085, "type": "airport", "size": "L"}, {"id": "apt_yyz", "iata": "YYZ", "icao": "CYYZ", "name": "Toronto Pearson Uluslararası Havalimanı", "city": "Toronto", "country_code": "CA", "country": "Kanada", "lat": 43.6777, "lng": -79.6248, "type": "airport", "size": "L"}, {"id": "apt_gru", "iata": "GRU", "icao": "SBGR", "name": "Sao Paulo Guarulhos Havalimanı", "city": "Sao Paulo", "country_code": "BR", "country": "Brezilya", "lat": -23.4356, "lng": -46.4731, "type": "airport", "size": "L"}, {"id": "apt_eze", "iata": "EZE", "icao": "SAEZ", "name": "Buenos Aires Ezeiza Havalimanı", "city": "Buenos Aires", "country_code": "AR", "country": "Arjantin", "lat": -34.8222, "lng": -58.5358, "type": "airport", "size": "L"}, {"id": "apt_scl", "iata": "SCL", "icao": "SCEL", "name": "Santiago Arturo Merino Benítez Havalimanı", "city": "Santiago", "country_code": "CL", "country": "Şili", "lat": -33.393, "lng": -70.7858, "type": "airport", "size": "L"}, {"id": "apt_nrt", "iata": "NRT", "icao": "RJAA", "name": "Tokyo Narita Uluslararası Havalimanı", "city": "Tokyo", "country_code": "JP", "country": "Japonya", "lat": 35.772, "lng": 140.3929, "type": "airport", "size": "L"}, {"id": "apt_hnd", "iata": "HND", "icao": "RJTT", "name": "Tokyo Haneda Havalimanı", "city": "Tokyo", "country_code": "JP", "country": "Japonya", "lat": 35.5494, "lng": 139.7798, "type": "airport", "size": "L"}, {"id": "apt_kix", "iata": "KIX", "icao": "RJBB", "name": "Osaka Kansai Uluslararası Havalimanı", "city": "Osaka", "country_code": "JP", "country": "Japonya", "lat": 34.432, "lng": 135.2304, "type": "airport", "size": "L"}, {"id": "apt_pvg", "iata": "PVG", "icao": "ZSPD", "name": "Şanghay Pudong Uluslararası Havalimanı", "city": "Şanghay", "country_code": "CN", "country": "Çin", "lat": 31.1443, "lng": 121.8083, "type": "airport", "size": "L"}, {"id": "apt_pek", "iata": "PEK", "icao": "ZBAA", "name": "Pekin Başkent Uluslararası Havalimanı", "city": "Pekin", "country_code": "CN", "country": "Çin", "lat": 40.0799, "lng": 116.6031, "type": "airport", "size": "L"}, {"id": "apt_can", "iata": "CAN", "icao": "ZGGG", "name": "Guangzhou Baiyun Havalimanı", "city": "Guangzhou", "country_code": "CN", "country": "Çin", "lat": 23.3924, "lng": 113.2988, "type": "airport", "size": "L"}, {"id": "apt_hkg", "iata": "HKG", "icao": "VHHH", "name": "Hong Kong Uluslararası Havalimanı", "city": "Hong Kong", "country_code": "HK", "country": "Hong Kong", "lat": 22.308, "lng": 113.9185, "type": "airport", "size": "L"}, {"id": "apt_icn", "iata": "ICN", "icao": "RKSI", "name": "Seul Incheon Uluslararası Havalimanı", "city": "Seul", "country_code": "KR", "country": "Güney Kore", "lat": 37.4602, "lng": 126.4407, "type": "airport", "size": "L"}, {"id": "apt_sin", "iata": "SIN", "icao": "WSSS", "name": "Singapur Changi Havalimanı", "city": "Singapur", "country_code": "SG", "country": "Singapur", "lat": 1.3644, "lng": 103.9915, "type": "airport", "size": "L"}, {"id": "apt_fra", "iata": "FRA", "icao": "EDDF", "name": "Frankfurt Havalimanı (Avrupa Kargo Hub)", "city": "Frankfurt", "country_code": "DE", "country": "Almanya", "lat": 50.0379, "lng": 8.5622, "type": "airport", "size": "L"}, {"id": "apt_cdg", "iata": "CDG", "icao": "LFPG", "name": "Paris Charles de Gaulle Havalimanı", "city": "Paris", "country_code": "FR", "country": "Fransa", "lat": 49.0097, "lng": 2.5479, "type": "airport", "size": "L"}, {"id": "apt_mad", "iata": "MAD", "icao": "LEMD", "name": "Madrid Barajas Havalimanı", "city": "Madrid", "country_code": "ES", "country": "İspanya", "lat": 40.4983, "lng": -3.5676, "type": "airport", "size": "L"}, {"id": "apt_bcn", "iata": "BCN", "icao": "LEBL", "name": "Barselona El Prat Havalimanı", "city": "Barselona", "country_code": "ES", "country": "İspanya", "lat": 41.2974, "lng": 2.0833, "type": "airport", "size": "L"}, {"id": "apt_ams", "iata": "AMS", "icao": "EHAM", "name": "Amsterdam Schiphol Havalimanı", "city": "Amsterdam", "country_code": "NL", "country": "Hollanda", "lat": 52.3105, "lng": 4.7683, "type": "airport", "size": "L"}, {"id": "apt_lhr", "iata": "LHR", "icao": "EGLL", "name": "Londra Heathrow Havalimanı", "city": "Londra", "country_code": "GB", "country": "İngiltere", "lat": 51.47, "lng": -0.4543, "type": "airport", "size": "L"}, {"id": "apt_mxp", "iata": "MXP", "icao": "LIMC", "name": "Milano Malpensa Havalimanı", "city": "Milano", "country_code": "IT", "country": "İtalya", "lat": 45.6301, "lng": 8.7255, "type": "airport", "size": "L"}, {"id": "apt_dxb", "iata": "DXB", "icao": "OMDB", "name": "Dubai Uluslararası Havalimanı", "city": "Dubai", "country_code": "AE", "country": "BAE", "lat": 25.2532, "lng": 55.3657, "type": "airport", "size": "L"}, {"id": "apt_doh", "iata": "DOH", "icao": "OTHH", "name": "Doha Hamad Uluslararası Havalimanı", "city": "Doha", "country_code": "QA", "country": "Katar", "lat": 25.2731, "lng": 51.6081, "type": "airport", "size": "L"}, {"id": "apt_ruh", "iata": "RUH", "icao": "OERK", "name": "Riyad Kral Halid Havalimanı", "city": "Riyad", "country_code": "SA", "country": "Suudi Arabistan", "lat": 24.9576, "lng": 46.6988, "type": "airport", "size": "L"}, {"id": "apt_cai", "iata": "CAI", "icao": "HECA", "name": "Kahire Uluslararası Havalimanı", "city": "Kahire", "country_code": "EG", "country": "Mısır", "lat": 30.1219, "lng": 31.4056, "type": "airport", "size": "L"}, {"id": "apt_cmn", "iata": "CMN", "icao": "GMMN", "name": "Kazablanka Muhammed V Havalimanı", "city": "Kazablanka", "country_code": "MA", "country": "Fas", "lat": 33.3675, "lng": -7.5899, "type": "airport", "size": "L"}, {"id": "apt_jnb", "iata": "JNB", "icao": "FAOR", "name": "Johannesburg OR Tambo Havalimanı", "city": "Johannesburg", "country_code": "ZA", "country": "Güney Afrika", "lat": -26.1367, "lng": 28.2411, "type": "airport", "size": "L"}, {"id": "apt_los", "iata": "LOS", "icao": "DNMM", "name": "Lagos Murtala Muhammed Havalimanı", "city": "Lagos", "country_code": "NG", "country": "Nijerya", "lat": 6.5774, "lng": 3.3212, "type": "airport", "size": "L"}, {"id": "wpi_2235", "name": "Montreal", "country_code": "CA", "country": "Kanada", "lat": 45.5167, "lng": -73.55, "type": "port", "size": "L"}, {"id": "wpi_3430", "name": "Buffalo", "country_code": "US", "country": "ABD", "lat": 42.8833, "lng": -78.8833, "type": "port", "size": "L"}, {"id": "wpi_3490", "name": "Cleveland", "country_code": "US", "country": "ABD", "lat": 41.5, "lng": -81.7167, "type": "port", "size": "L"}, {"id": "wpi_3620", "name": "Detroit", "country_code": "US", "country": "ABD", "lat": 42.3333, "lng": -83.0333, "type": "port", "size": "L"}, {"id": "wpi_6340", "name": "Halifax", "country_code": "CA", "country": "Kanada", "lat": 44.65, "lng": -63.5833, "type": "port", "size": "L"}, {"id": "wpi_6545", "name": "Canaport (St. John)", "country_code": "CA", "country": "Kanada", "lat": 45.2, "lng": -65.9833, "type": "port", "size": "L"}, {"id": "wpi_7250", "name": "Boston", "country_code": "US", "country": "ABD", "lat": 42.35, "lng": -71.05, "type": "port", "size": "L"}, {"id": "wpi_7630", "name": "Brooklyn", "country_code": "US", "country": "ABD", "lat": 40.6667, "lng": -74.0167, "type": "port", "size": "L"}, {"id": "wpi_7640", "name": "New York City", "country_code": "US", "country": "ABD", "lat": 40.7, "lng": -74.0167, "type": "port", "size": "L"}, {"id": "wpi_8080", "name": "Chester", "country_code": "US", "country": "ABD", "lat": 39.85, "lng": -75.35, "type": "port", "size": "L"}, {"id": "wpi_8110", "name": "Philadelphia", "country_code": "US", "country": "ABD", "lat": 39.95, "lng": -75.1333, "type": "port", "size": "L"}, {"id": "wpi_8210", "name": "Baltimore", "country_code": "US", "country": "ABD", "lat": 39.2667, "lng": -76.5833, "type": "port", "size": "L"}, {"id": "wpi_8280", "name": "Norfolk", "country_code": "US", "country": "ABD", "lat": 36.85, "lng": -76.3, "type": "port", "size": "L"}, {"id": "wpi_8770", "name": "Mobile", "country_code": "US", "country": "ABD", "lat": 30.6833, "lng": -88.1167, "type": "port", "size": "L"}, {"id": "wpi_8860", "name": "New Orleans", "country_code": "US", "country": "ABD", "lat": 29.95, "lng": -90.05, "type": "port", "size": "L"}, {"id": "wpi_8890", "name": "Tri-City Port", "country_code": "US", "country": "ABD", "lat": 38.7167, "lng": -90.2, "type": "port", "size": "L"}, {"id": "wpi_8980", "name": "Loop Terminal", "country_code": "US", "country": "ABD", "lat": 28.8833, "lng": -90.0167, "type": "port", "size": "L"}, {"id": "wpi_9150", "name": "Galveston", "country_code": "US", "country": "ABD", "lat": 29.3167, "lng": -94.7833, "type": "port", "size": "L"}, {"id": "wpi_9240", "name": "Houston", "country_code": "US", "country": "ABD", "lat": 29.75, "lng": -95.2833, "type": "port", "size": "L"}, {"id": "wpi_10100", "name": "Bahai De La Habana", "country_code": "CU", "country": "CU", "lat": 23.1333, "lng": -82.3667, "type": "port", "size": "L"}, {"id": "wpi_10150", "name": "Nuevitas Bay", "country_code": "CU", "country": "CU", "lat": 21.55, "lng": -77.2667, "type": "port", "size": "L"}, {"id": "wpi_10230", "name": "Antilla", "country_code": "CU", "country": "CU", "lat": 20.8333, "lng": -75.7333, "type": "port", "size": "L"}, {"id": "wpi_10270", "name": "Bahia De Sagua De Tanamo", "country_code": "CU", "country": "CU", "lat": 20.6833, "lng": -75.3333, "type": "port", "size": "L"}, {"id": "wpi_10320", "name": "Puerto Guantanamo", "country_code": "CU", "country": "CU", "lat": 19.9833, "lng": -75.1333, "type": "port", "size": "L"}, {"id": "wpi_10540", "name": "Cienfuegos", "country_code": "CU", "country": "CU", "lat": 22.15, "lng": -80.45, "type": "port", "size": "L"}, {"id": "wpi_12185", "name": "Puerto La Cruz", "country_code": "VE", "country": "Venezuela", "lat": 10.25, "lng": -64.6333, "type": "port", "size": "L"}, {"id": "wpi_12855", "name": "Tubarao", "country_code": "BR", "country": "Brezilya", "lat": -20.2833, "lng": -40.25, "type": "port", "size": "L"}, {"id": "wpi_12920", "name": "Rio De Janeiro", "country_code": "BR", "country": "Brezilya", "lat": -22.9, "lng": -43.1667, "type": "port", "size": "L"}, {"id": "wpi_12970", "name": "Santos", "country_code": "BR", "country": "Brezilya", "lat": -23.95, "lng": -46.3, "type": "port", "size": "L"}, {"id": "wpi_13060", "name": "Rio Grande", "country_code": "BR", "country": "Brezilya", "lat": -32.05, "lng": -52.0833, "type": "port", "size": "L"}, {"id": "wpi_13760", "name": "Buenos Aires", "country_code": "AR", "country": "Arjantin", "lat": -34.6, "lng": -58.3667, "type": "port", "size": "L"}, {"id": "wpi_16080", "name": "Los Angeles", "country_code": "US", "country": "ABD", "lat": 33.75, "lng": -118.25, "type": "port", "size": "L"}, {"id": "wpi_16300", "name": "San Francisco", "country_code": "US", "country": "ABD", "lat": 37.8167, "lng": -122.4167, "type": "port", "size": "L"}, {"id": "wpi_16340", "name": "Oakland", "country_code": "US", "country": "ABD", "lat": 37.8167, "lng": -122.3333, "type": "port", "size": "L"}, {"id": "wpi_16940", "name": "Portland", "country_code": "US", "country": "ABD", "lat": 45.5167, "lng": -122.6667, "type": "port", "size": "L"}, {"id": "wpi_17730", "name": "Seattle", "country_code": "US", "country": "ABD", "lat": 47.6, "lng": -122.3333, "type": "port", "size": "L"}, {"id": "wpi_18150", "name": "Vancouver", "country_code": "CA", "country": "Kanada", "lat": 49.2833, "lng": -123.1167, "type": "port", "size": "L"}, {"id": "wpi_23810", "name": "Oslo", "country_code": "NO", "country": "Norveç", "lat": 59.9167, "lng": 10.75, "type": "port", "size": "L"}, {"id": "wpi_24020", "name": "Goteborg", "country_code": "SE", "country": "İsveç", "lat": 57.7, "lng": 11.9667, "type": "port", "size": "L"}, {"id": "wpi_24210", "name": "Malmo", "country_code": "SE", "country": "İsveç", "lat": 55.6167, "lng": 13.0, "type": "port", "size": "L"}, {"id": "wpi_25380", "name": "Stockholm", "country_code": "SE", "country": "İsveç", "lat": 59.3333, "lng": 18.05, "type": "port", "size": "L"}, {"id": "wpi_27520", "name": "Oulu", "country_code": "FI", "country": "Finlandiya", "lat": 65.0167, "lng": 25.4, "type": "port", "size": "L"}, {"id": "wpi_27560", "name": "Kokkola", "country_code": "FI", "country": "Finlandiya", "lat": 63.85, "lng": 23.0167, "type": "port", "size": "L"}, {"id": "wpi_27740", "name": "Pori", "country_code": "FI", "country": "Finlandiya", "lat": 61.4833, "lng": 21.8, "type": "port", "size": "L"}, {"id": "wpi_28190", "name": "Helsinki", "country_code": "FI", "country": "Finlandiya", "lat": 60.1667, "lng": 24.9667, "type": "port", "size": "L"}, {"id": "wpi_28230", "name": "Kotka", "country_code": "FI", "country": "Finlandiya", "lat": 60.4667, "lng": 26.9667, "type": "port", "size": "L"}, {"id": "wpi_28370", "name": "Sankt-Peterburg", "country_code": "RU", "country": "Rusya", "lat": 59.9333, "lng": 30.3, "type": "port", "size": "L"}, {"id": "wpi_28480", "name": "Tallinn", "country_code": "EE", "country": "EE", "lat": 59.45, "lng": 24.7667, "type": "port", "size": "L"}, {"id": "wpi_28610", "name": "Riga", "country_code": "LV", "country": "LV", "lat": 56.95, "lng": 24.1, "type": "port", "size": "L"}, {"id": "wpi_28710", "name": "Gdansk", "country_code": "PL", "country": "Polonya", "lat": 54.35, "lng": 18.6667, "type": "port", "size": "L"}, {"id": "wpi_28740", "name": "Gdynia", "country_code": "PL", "country": "Polonya", "lat": 54.5333, "lng": 18.55, "type": "port", "size": "L"}, {"id": "wpi_28860", "name": "Rostock", "country_code": "DE", "country": "Almanya", "lat": 54.1, "lng": 12.1333, "type": "port", "size": "L"}, {"id": "wpi_28930", "name": "Kiel", "country_code": "DE", "country": "Almanya", "lat": 54.3167, "lng": 10.1333, "type": "port", "size": "L"}, {"id": "wpi_29230", "name": "Kobenhavn", "country_code": "DK", "country": "Danimarka", "lat": 55.7, "lng": 12.6167, "type": "port", "size": "L"}, {"id": "wpi_30780", "name": "Hamburg", "country_code": "DE", "country": "Almanya", "lat": 53.55, "lng": 9.9333, "type": "port", "size": "L"}, {"id": "wpi_30810", "name": "Bremerhaven", "country_code": "DE", "country": "Almanya", "lat": 53.5333, "lng": 8.5833, "type": "port", "size": "L"}, {"id": "wpi_30900", "name": "Bremen", "country_code": "DE", "country": "Almanya", "lat": 53.1333, "lng": 8.7667, "type": "port", "size": "L"}, {"id": "wpi_31060", "name": "Amsterdam", "country_code": "NL", "country": "Hollanda", "lat": 52.3667, "lng": 4.9, "type": "port", "size": "L"}, {"id": "wpi_31140", "name": "Rotterdam", "country_code": "NL", "country": "Hollanda", "lat": 51.9, "lng": 4.4833, "type": "port", "size": "L"}, {"id": "wpi_31250", "name": "Antwerpen", "country_code": "BE", "country": "Belçika", "lat": 51.2167, "lng": 4.4, "type": "port", "size": "L"}, {"id": "wpi_31470", "name": "London", "country_code": "GB", "country": "İngiltere", "lat": 51.5, "lng": -0.0833, "type": "port", "size": "L"}, {"id": "wpi_31720", "name": "Teesport", "country_code": "GB", "country": "İngiltere", "lat": 54.65, "lng": -1.1333, "type": "port", "size": "L"}, {"id": "wpi_32170", "name": "Dundee", "country_code": "GB", "country": "İngiltere", "lat": 56.4667, "lng": -2.95, "type": "port", "size": "L"}, {"id": "wpi_33770", "name": "Belfast", "country_code": "GB", "country": "İngiltere", "lat": 54.6167, "lng": -5.9, "type": "port", "size": "L"}, {"id": "wpi_34130", "name": "Foynes", "country_code": "IE", "country": "İrlanda", "lat": 52.6167, "lng": -9.1167, "type": "port", "size": "L"}, {"id": "wpi_34690", "name": "Liverpool", "country_code": "GB", "country": "İngiltere", "lat": 53.4167, "lng": -3.0, "type": "port", "size": "L"}, {"id": "wpi_34700", "name": "Manchester", "country_code": "GB", "country": "İngiltere", "lat": 53.4833, "lng": -2.2667, "type": "port", "size": "L"}, {"id": "wpi_35580", "name": "Southampton", "country_code": "GB", "country": "İngiltere", "lat": 50.9, "lng": -1.4, "type": "port", "size": "L"}, {"id": "wpi_35840", "name": "Port Of Le Havre", "country_code": "FR", "country": "Fransa", "lat": 49.4833, "lng": 0.1167, "type": "port", "size": "L"}, {"id": "wpi_35850", "name": "Port Of Rouen", "country_code": "FR", "country": "Fransa", "lat": 49.45, "lng": 1.0667, "type": "port", "size": "L"}, {"id": "wpi_35950", "name": "Rade De Cherbourg", "country_code": "FR", "country": "Fransa", "lat": 49.65, "lng": -1.6333, "type": "port", "size": "L"}, {"id": "wpi_36460", "name": "Rade De Brest", "country_code": "FR", "country": "Fransa", "lat": 48.3833, "lng": -4.5, "type": "port", "size": "L"}, {"id": "wpi_37190", "name": "Bordeaux", "country_code": "FR", "country": "Fransa", "lat": 44.8667, "lng": -0.5667, "type": "port", "size": "L"}, {"id": "wpi_37990", "name": "Lisboa", "country_code": "PT", "country": "Portekiz", "lat": 38.7, "lng": -9.1667, "type": "port", "size": "L"}, {"id": "wpi_38130", "name": "Funchal", "country_code": "PT", "country": "Portekiz", "lat": 32.6333, "lng": -16.9167, "type": "port", "size": "L"}, {"id": "wpi_38170", "name": "Las Palmas", "country_code": "ES", "country": "İspanya", "lat": 28.15, "lng": -15.4167, "type": "port", "size": "L"}, {"id": "wpi_38540", "name": "Tarragona", "country_code": "ES", "country": "İspanya", "lat": 41.1, "lng": 1.2333, "type": "port", "size": "L"}, {"id": "wpi_38550", "name": "Barcelona", "country_code": "ES", "country": "İspanya", "lat": 41.35, "lng": 2.1667, "type": "port", "size": "L"}, {"id": "wpi_38870", "name": "Toulon", "country_code": "FR", "country": "Fransa", "lat": 43.1, "lng": 5.9167, "type": "port", "size": "L"}, {"id": "wpi_39470", "name": "Genova", "country_code": "IT", "country": "İtalya", "lat": 44.4, "lng": 8.9333, "type": "port", "size": "L"}, {"id": "wpi_39960", "name": "Napoli", "country_code": "IT", "country": "İtalya", "lat": 40.85, "lng": 14.2667, "type": "port", "size": "L"}, {"id": "wpi_40240", "name": "Siracusa", "country_code": "IT", "country": "İtalya", "lat": 37.05, "lng": 15.2833, "type": "port", "size": "L"}, {"id": "wpi_40470", "name": "Taranto", "country_code": "IT", "country": "İtalya", "lat": 40.4667, "lng": 17.2, "type": "port", "size": "L"}, {"id": "wpi_40500", "name": "Brindisi", "country_code": "IT", "country": "İtalya", "lat": 40.65, "lng": 17.9833, "type": "port", "size": "L"}, {"id": "wpi_40760", "name": "Porto Di Lido-Venezia", "country_code": "IT", "country": "İtalya", "lat": 45.4167, "lng": 12.4333, "type": "port", "size": "L"}, {"id": "wpi_40820", "name": "Trieste", "country_code": "IT", "country": "İtalya", "lat": 45.65, "lng": 13.7667, "type": "port", "size": "L"}, {"id": "wpi_41010", "name": "Rijeka Luka", "country_code": "HR", "country": "Hırvatistan", "lat": 45.3333, "lng": 14.4333, "type": "port", "size": "L"}, {"id": "wpi_41320", "name": "Split", "country_code": "HR", "country": "Hırvatistan", "lat": 43.5, "lng": 16.4333, "type": "port", "size": "L"}, {"id": "wpi_42230", "name": "Piraievs", "country_code": "GR", "country": "Yunanistan", "lat": 37.9333, "lng": 23.65, "type": "port", "size": "L"}, {"id": "wpi_43334", "name": "Aliaga", "country_code": "TR", "country": "Türkiye", "lat": 38.8333, "lng": 26.9333, "type": "port", "size": "V"}, {"id": "wpi_43340", "name": "Gemlik", "country_code": "TR", "country": "Türkiye", "lat": 40.4167, "lng": 29.1167, "type": "port", "size": "V"}, {"id": "wpi_43370", "name": "Eceabat", "country_code": "TR", "country": "Türkiye", "lat": 40.1833, "lng": 26.3667, "type": "port", "size": "V"}, {"id": "wpi_43380", "name": "Gelibolu", "country_code": "TR", "country": "Türkiye", "lat": 40.4, "lng": 26.6667, "type": "port", "size": "V"}, {"id": "wpi_43384", "name": "Borusan Fertilizer Jetty", "country_code": "TR", "country": "Türkiye", "lat": 40.4167, "lng": 29.1, "type": "port", "size": "V"}, {"id": "wpi_43388", "name": "Ambarli", "country_code": "TR", "country": "Türkiye", "lat": 40.9667, "lng": 28.7, "type": "port", "size": "V"}, {"id": "wpi_43390", "name": "Tekirdag", "country_code": "TR", "country": "Türkiye", "lat": 40.9833, "lng": 27.5167, "type": "port", "size": "V"}, {"id": "wpi_43420", "name": "Istanbul", "country_code": "TR", "country": "Türkiye", "lat": 41.0167, "lng": 28.9667, "type": "port", "size": "L"}, {"id": "wpi_43430", "name": "Defterdar Burnu", "country_code": "TR", "country": "Türkiye", "lat": 41.05, "lng": 29.0333, "type": "port", "size": "V"}, {"id": "wpi_43435", "name": "Istinye", "country_code": "TR", "country": "Türkiye", "lat": 41.1167, "lng": 29.05, "type": "port", "size": "V"}, {"id": "wpi_43510", "name": "Varna", "country_code": "BG", "country": "Bulgaristan", "lat": 43.1833, "lng": 27.9667, "type": "port", "size": "L"}, {"id": "wpi_43645", "name": "Illichivsk", "country_code": "UA", "country": "Ukrayna", "lat": 46.3, "lng": 30.65, "type": "port", "size": "L"}, {"id": "wpi_43650", "name": "Odesa", "country_code": "UA", "country": "Ukrayna", "lat": 46.4833, "lng": 30.7333, "type": "port", "size": "L"}, {"id": "wpi_43760", "name": "Sevastopol", "country_code": "UA", "country": "Ukrayna", "lat": 44.6167, "lng": 33.5333, "type": "port", "size": "L"}, {"id": "wpi_44200", "name": "Novorossiysk", "country_code": "RU", "country": "Rusya", "lat": 44.7167, "lng": 37.7833, "type": "port", "size": "L"}, {"id": "wpi_44370", "name": "Hopa", "country_code": "TR", "country": "Türkiye", "lat": 41.4167, "lng": 41.4, "type": "port", "size": "V"}, {"id": "wpi_44380", "name": "Rize", "country_code": "TR", "country": "Türkiye", "lat": 41.0667, "lng": 40.5167, "type": "port", "size": "V"}, {"id": "wpi_44390", "name": "Trabzon", "country_code": "TR", "country": "Türkiye", "lat": 41.0167, "lng": 39.7667, "type": "port", "size": "V"}, {"id": "wpi_44410", "name": "Giresun", "country_code": "TR", "country": "Türkiye", "lat": 40.9333, "lng": 38.4, "type": "port", "size": "V"}, {"id": "wpi_44420", "name": "Ordu", "country_code": "TR", "country": "Türkiye", "lat": 41.0, "lng": 37.8833, "type": "port", "size": "V"}, {"id": "wpi_44450", "name": "Samsun", "country_code": "TR", "country": "Türkiye", "lat": 41.3, "lng": 36.35, "type": "port", "size": "L"}, {"id": "wpi_44460", "name": "Sinop", "country_code": "TR", "country": "Türkiye", "lat": 42.05, "lng": 35.1667, "type": "port", "size": "V"}, {"id": "wpi_44480", "name": "Inebolu", "country_code": "TR", "country": "Türkiye", "lat": 41.9833, "lng": 33.7667, "type": "port", "size": "V"}, {"id": "wpi_44490", "name": "Zonguldak", "country_code": "TR", "country": "Türkiye", "lat": 41.4667, "lng": 31.8167, "type": "port", "size": "V"}, {"id": "wpi_44500", "name": "Eregli", "country_code": "TR", "country": "Türkiye", "lat": 41.3, "lng": 31.45, "type": "port", "size": "V"}, {"id": "wpi_44540", "name": "Haydarpasa", "country_code": "TR", "country": "Türkiye", "lat": 41.0, "lng": 29.0167, "type": "port", "size": "M"}, {"id": "wpi_44542", "name": "Botas Natural Gas Terminal", "country_code": "TR", "country": "Türkiye", "lat": 41.0, "lng": 27.9833, "type": "port", "size": "V"}, {"id": "wpi_44603", "name": "Yarimca", "country_code": "TR", "country": "Türkiye", "lat": 40.8, "lng": 29.7, "type": "port", "size": "S"}, {"id": "wpi_44605", "name": "Kaba Burnu", "country_code": "TR", "country": "Türkiye", "lat": 40.7667, "lng": 29.5333, "type": "port", "size": "V"}, {"id": "wpi_44610", "name": "Derince Burnu", "country_code": "TR", "country": "Türkiye", "lat": 40.75, "lng": 29.8167, "type": "port", "size": "S"}, {"id": "wpi_44620", "name": "Izmit", "country_code": "TR", "country": "Türkiye", "lat": 40.7667, "lng": 29.9167, "type": "port", "size": "S"}, {"id": "wpi_44622", "name": "Gebze", "country_code": "TR", "country": "Türkiye", "lat": 40.7667, "lng": 29.55, "type": "port", "size": "V"}, {"id": "wpi_44625", "name": "Golcuk Burnu", "country_code": "TR", "country": "Türkiye", "lat": 40.7333, "lng": 29.8167, "type": "port", "size": "V"}, {"id": "wpi_44640", "name": "Mudanya", "country_code": "TR", "country": "Türkiye", "lat": 40.3833, "lng": 28.8833, "type": "port", "size": "V"}, {"id": "wpi_44650", "name": "Bandirma", "country_code": "TR", "country": "Türkiye", "lat": 40.35, "lng": 27.9667, "type": "port", "size": "V"}, {"id": "wpi_44660", "name": "Erdek", "country_code": "TR", "country": "Türkiye", "lat": 40.3833, "lng": 27.8, "type": "port", "size": "V"}, {"id": "wpi_44670", "name": "Karabiga", "country_code": "TR", "country": "Türkiye", "lat": 40.4, "lng": 27.3167, "type": "port", "size": "V"}, {"id": "wpi_44690", "name": "Canakkale", "country_code": "TR", "country": "Türkiye", "lat": 40.15, "lng": 26.4, "type": "port", "size": "S"}, {"id": "wpi_44730", "name": "Ayvalik", "country_code": "TR", "country": "Türkiye", "lat": 39.3167, "lng": 26.7, "type": "port", "size": "V"}, {"id": "wpi_44740", "name": "Dikili", "country_code": "TR", "country": "Türkiye", "lat": 39.0167, "lng": 26.8167, "type": "port", "size": "V"}, {"id": "wpi_44750", "name": "Izmir", "country_code": "TR", "country": "Türkiye", "lat": 38.4333, "lng": 27.1333, "type": "port", "size": "L"}, {"id": "wpi_44751", "name": "Gulluk", "country_code": "TR", "country": "Türkiye", "lat": 37.25, "lng": 27.6167, "type": "port", "size": "V"}, {"id": "wpi_44752", "name": "Nemrut Limani Bay", "country_code": "TR", "country": "Türkiye", "lat": 38.7667, "lng": 26.9167, "type": "port", "size": "M"}, {"id": "wpi_44770", "name": "Kusadasi", "country_code": "TR", "country": "Türkiye", "lat": 37.8667, "lng": 27.25, "type": "port", "size": "V"}, {"id": "wpi_44790", "name": "Bodrum", "country_code": "TR", "country": "Türkiye", "lat": 37.0333, "lng": 27.4333, "type": "port", "size": "V"}, {"id": "wpi_44801", "name": "Toros Gubre", "country_code": "TR", "country": "Türkiye", "lat": 36.9167, "lng": 35.9667, "type": "port", "size": "V"}, {"id": "wpi_44802", "name": "Botas Dortyol Oil Terminal", "country_code": "TR", "country": "Türkiye", "lat": 36.8667, "lng": 36.1333, "type": "port", "size": "V"}, {"id": "wpi_44803", "name": "Yakacik", "country_code": "TR", "country": "Türkiye", "lat": 36.7167, "lng": 36.1833, "type": "port", "size": "V"}, {"id": "wpi_44804", "name": "Delta Terminal", "country_code": "TR", "country": "Türkiye", "lat": 36.85, "lng": 36.1667, "type": "port", "size": "V"}, {"id": "wpi_44805", "name": "Marmaris", "country_code": "TR", "country": "Türkiye", "lat": 36.85, "lng": 28.2833, "type": "port", "size": "V"}, {"id": "wpi_44807", "name": "Aksaz Limani", "country_code": "TR", "country": "Türkiye", "lat": 36.8333, "lng": 28.3833, "type": "port", "size": "S"}, {"id": "wpi_44808", "name": "Antalya Offshore Terminal", "country_code": "TR", "country": "Türkiye", "lat": 36.8167, "lng": 30.6, "type": "port", "size": "V"}, {"id": "wpi_44810", "name": "Fethiye", "country_code": "TR", "country": "Türkiye", "lat": 36.6333, "lng": 29.1, "type": "port", "size": "V"}, {"id": "wpi_44820", "name": "Antalya", "country_code": "TR", "country": "Türkiye", "lat": 36.8333, "lng": 30.6167, "type": "port", "size": "S"}, {"id": "wpi_44825", "name": "Alanya", "country_code": "TR", "country": "Türkiye", "lat": 36.5333, "lng": 32.0, "type": "port", "size": "V"}, {"id": "wpi_44850", "name": "Tasucu", "country_code": "TR", "country": "Türkiye", "lat": 36.3167, "lng": 33.8833, "type": "port", "size": "V"}, {"id": "wpi_44860", "name": "Mersin", "country_code": "TR", "country": "Türkiye", "lat": 36.8, "lng": 34.6333, "type": "port", "size": "M"}, {"id": "wpi_44870", "name": "Botas", "country_code": "TR", "country": "Türkiye", "lat": 36.8833, "lng": 35.9333, "type": "port", "size": "V"}, {"id": "wpi_44880", "name": "Iskenderun", "country_code": "TR", "country": "Türkiye", "lat": 36.6, "lng": 36.1667, "type": "port", "size": "V"}, {"id": "wpi_45005", "name": "Baniyas", "country_code": "SY", "country": "Suriye", "lat": 35.1833, "lng": 35.95, "type": "port", "size": "L"}, {"id": "wpi_45030", "name": "Bayrut", "country_code": "LB", "country": "Lübnan", "lat": 33.9, "lng": 35.5, "type": "port", "size": "L"}, {"id": "wpi_45140", "name": "Bur Said (Port Said)", "country_code": "EG", "country": "Mısır", "lat": 31.2667, "lng": 32.3, "type": "port", "size": "L"}, {"id": "wpi_45151", "name": "Damietta", "country_code": "EG", "country": "Mısır", "lat": 31.4833, "lng": 31.75, "type": "port", "size": "L"}, {"id": "wpi_45165", "name": "Al Iskandariyh (Alexandria)", "country_code": "EG", "country": "Mısır", "lat": 31.1667, "lng": 29.8333, "type": "port", "size": "L"}, {"id": "wpi_45570", "name": "Alger", "country_code": "DZ", "country": "Cezayir", "lat": 36.7667, "lng": 3.0667, "type": "port", "size": "L"}, {"id": "wpi_45640", "name": "Oran", "country_code": "DZ", "country": "Cezayir", "lat": 35.7, "lng": -0.6333, "type": "port", "size": "L"}, {"id": "wpi_45793", "name": "Casablanca", "country_code": "MA", "country": "Fas", "lat": 33.6, "lng": -7.6167, "type": "port", "size": "L"}, {"id": "wpi_45802", "name": "Agadir", "country_code": "MA", "country": "Fas", "lat": 30.4333, "lng": -9.6333, "type": "port", "size": "L"}, {"id": "wpi_46000", "name": "Abidjan", "country_code": "CI", "country": "CI", "lat": 5.25, "lng": -4.0167, "type": "port", "size": "L"}, {"id": "wpi_46130", "name": "Lagos", "country_code": "NG", "country": "Nijerya", "lat": 6.4, "lng": 3.4, "type": "port", "size": "L"}, {"id": "wpi_46200", "name": "Pennington Oil Terminal", "country_code": "NG", "country": "Nijerya", "lat": 4.25, "lng": 5.6167, "type": "port", "size": "L"}, {"id": "wpi_46770", "name": "Cape Town", "country_code": "ZA", "country": "Güney Afrika", "lat": -33.9167, "lng": 18.4167, "type": "port", "size": "L"}, {"id": "wpi_46850", "name": "Durban", "country_code": "ZA", "country": "Güney Afrika", "lat": -29.8667, "lng": 31.0667, "type": "port", "size": "L"}, {"id": "wpi_47160", "name": "Muqdisho", "country_code": "SO", "country": "SO", "lat": 2.0333, "lng": 45.35, "type": "port", "size": "L"}, {"id": "wpi_48040", "name": "As Suways", "country_code": "EG", "country": "Mısır", "lat": 29.9667, "lng": 32.55, "type": "port", "size": "L"}, {"id": "wpi_48055", "name": "Ain Sukhna Terminal", "country_code": "EG", "country": "Mısır", "lat": 29.5833, "lng": 32.3667, "type": "port", "size": "L"}, {"id": "wpi_48155", "name": "Ras Isa Marine Terminal", "country_code": "YE", "country": "Yemen", "lat": 15.1333, "lng": 42.6, "type": "port", "size": "L"}, {"id": "wpi_48276", "name": "Mina Jabal Ali", "country_code": "AE", "country": "BAE", "lat": 25.0167, "lng": 55.05, "type": "port", "size": "L"}, {"id": "wpi_48840", "name": "Mumbai (Bombay)", "country_code": "IN", "country": "Hindistan", "lat": 18.9667, "lng": 72.8667, "type": "port", "size": "L"}, {"id": "wpi_49450", "name": "Chennai (Madras)", "country_code": "IN", "country": "Hindistan", "lat": 13.1, "lng": 80.3, "type": "port", "size": "L"}, {"id": "wpi_49560", "name": "Calcutta", "country_code": "IN", "country": "Hindistan", "lat": 22.55, "lng": 88.3333, "type": "port", "size": "L"}, {"id": "wpi_49930", "name": "Port Klang", "country_code": "MY", "country": "Malezya", "lat": 3.0, "lng": 101.4, "type": "port", "size": "L"}, {"id": "wpi_49982", "name": "Johor", "country_code": "MY", "country": "Malezya", "lat": 1.4333, "lng": 103.9, "type": "port", "size": "L"}, {"id": "wpi_50000", "name": "Keppel - (East Singapore)", "country_code": "SG", "country": "Singapur", "lat": 1.2833, "lng": 103.85, "type": "port", "size": "L"}, {"id": "wpi_50017", "name": "Jurong Island", "country_code": "SG", "country": "Singapur", "lat": 1.2833, "lng": 103.7333, "type": "port", "size": "L"}, {"id": "wpi_50970", "name": "Jakarta", "country_code": "ID", "country": "Endonezya", "lat": -6.1, "lng": 106.8833, "type": "port", "size": "L"}, {"id": "wpi_51220", "name": "Cilacap", "country_code": "ID", "country": "Endonezya", "lat": -7.7333, "lng": 109.0, "type": "port", "size": "L"}, {"id": "wpi_53045", "name": "Kasim Terminal", "country_code": "ID", "country": "Endonezya", "lat": -1.3, "lng": 131.0167, "type": "port", "size": "L"}, {"id": "wpi_53490", "name": "Brisbane", "country_code": "AU", "country": "Avustralya", "lat": -27.4667, "lng": 153.0333, "type": "port", "size": "L"}, {"id": "wpi_53610", "name": "Newcastle", "country_code": "AU", "country": "Avustralya", "lat": -32.9167, "lng": 151.7833, "type": "port", "size": "L"}, {"id": "wpi_53650", "name": "Sydney", "country_code": "AU", "country": "Avustralya", "lat": -33.8667, "lng": 151.2, "type": "port", "size": "L"}, {"id": "wpi_54030", "name": "Melbourne", "country_code": "AU", "country": "Avustralya", "lat": -37.8333, "lng": 144.9667, "type": "port", "size": "L"}, {"id": "wpi_54520", "name": "Fremantle", "country_code": "AU", "country": "Avustralya", "lat": -32.05, "lng": 115.75, "type": "port", "size": "L"}, {"id": "wpi_55060", "name": "Auckland", "country_code": "NZ", "country": "Yeni Zelanda", "lat": -36.85, "lng": 174.7667, "type": "port", "size": "L"}, {"id": "wpi_55150", "name": "Wellington", "country_code": "NZ", "country": "Yeni Zelanda", "lat": -41.2833, "lng": 174.7833, "type": "port", "size": "L"}, {"id": "wpi_57425", "name": "Tapis Marine Terminal A", "country_code": "MY", "country": "Malezya", "lat": 5.5167, "lng": 105.0167, "type": "port", "size": "L"}, {"id": "wpi_57450", "name": "Bangkok", "country_code": "TH", "country": "Tayland", "lat": 13.75, "lng": 100.5, "type": "port", "size": "L"}, {"id": "wpi_57775", "name": "Lon Shui Terminal", "country_code": "CN", "country": "Çin", "lat": 20.8333, "lng": 115.6833, "type": "port", "size": "L"}, {"id": "wpi_57840", "name": "Hong Kong", "country_code": "HK", "country": "Hong Kong", "lat": 22.2667, "lng": 114.2, "type": "port", "size": "L"}, {"id": "wpi_57890", "name": "Chi-Lung", "country_code": "TW", "country": "Tayvan", "lat": 25.1333, "lng": 121.7667, "type": "port", "size": "L"}, {"id": "wpi_58370", "name": "Manila", "country_code": "PH", "country": "Filipinler", "lat": 14.5833, "lng": 120.9667, "type": "port", "size": "L"}, {"id": "wpi_58960", "name": "Cebu", "country_code": "PH", "country": "Filipinler", "lat": 10.3, "lng": 123.9, "type": "port", "size": "L"}, {"id": "wpi_59970", "name": "Shanghai", "country_code": "CN", "country": "Çin", "lat": 31.2167, "lng": 121.5, "type": "port", "size": "L"}, {"id": "wpi_60140", "name": "Qingdao Gang", "country_code": "CN", "country": "Çin", "lat": 36.0333, "lng": 120.2667, "type": "port", "size": "L"}, {"id": "wpi_60190", "name": "Tianjin Xin Gang", "country_code": "CN", "country": "Çin", "lat": 38.9667, "lng": 117.8333, "type": "port", "size": "L"}, {"id": "wpi_60250", "name": "Dalian", "country_code": "CN", "country": "Çin", "lat": 38.9167, "lng": 121.6667, "type": "port", "size": "L"}, {"id": "wpi_60320", "name": "Inchon", "country_code": "KR", "country": "Güney Kore", "lat": 37.4667, "lng": 126.6167, "type": "port", "size": "L"}, {"id": "wpi_60390", "name": "Pusan", "country_code": "KR", "country": "Güney Kore", "lat": 35.1, "lng": 129.0333, "type": "port", "size": "L"}, {"id": "wpi_60610", "name": "Vladivostok", "country_code": "RU", "country": "Rusya", "lat": 43.1167, "lng": 131.9, "type": "port", "size": "L"}, {"id": "wpi_61380", "name": "Tokyo Ko", "country_code": "JP", "country": "Japonya", "lat": 35.6667, "lng": 139.75, "type": "port", "size": "L"}, {"id": "wpi_61385", "name": "Kawasaki Ko", "country_code": "JP", "country": "Japonya", "lat": 35.5, "lng": 139.7667, "type": "port", "size": "L"}, {"id": "wpi_61390", "name": "Yokohama Ko", "country_code": "JP", "country": "Japonya", "lat": 35.4667, "lng": 139.6833, "type": "port", "size": "L"}, {"id": "wpi_61465", "name": "Mikawa", "country_code": "JP", "country": "Japonya", "lat": 34.7167, "lng": 137.3, "type": "port", "size": "L"}, {"id": "wpi_61541", "name": "Yura", "country_code": "JP", "country": "Japonya", "lat": 33.95, "lng": 135.1, "type": "port", "size": "L"}, {"id": "wpi_61545", "name": "Wakayama Ku", "country_code": "JP", "country": "Japonya", "lat": 34.2333, "lng": 135.1333, "type": "port", "size": "L"}, {"id": "wpi_61550", "name": "Osaka", "country_code": "JP", "country": "Japonya", "lat": 34.65, "lng": 135.4333, "type": "port", "size": "L"}, {"id": "wpi_61560", "name": "Kobe", "country_code": "JP", "country": "Japonya", "lat": 34.65, "lng": 135.1833, "type": "port", "size": "L"}, {"id": "wpi_61630", "name": "Onomichi-Itozaki", "country_code": "JP", "country": "Japonya", "lat": 34.3833, "lng": 133.1333, "type": "port", "size": "L"}, {"id": "wpi_62120", "name": "Wakamatsu", "country_code": "JP", "country": "Japonya", "lat": 33.9, "lng": 130.8167, "type": "port", "size": "L"}, {"id": "wpi_62360", "name": "Nagasaki", "country_code": "JP", "country": "Japonya", "lat": 32.75, "lng": 129.8833, "type": "port", "size": "L"}, {"id": "wpi_62950", "name": "Murmansk", "country_code": "RU", "country": "Rusya", "lat": 68.9833, "lng": 33.05, "type": "port", "size": "L"}];
+
+let allPoints = [...BUILTIN_POINTS];
+let activeKind = 'all';
+let activeMode = 'air';
+let stopSlots = []; // [{ uid, role: 'start'|'mid'|'end', point }]
+let map, routeLayerGroup;
+
+const MODE_PARAMS = {
+    air: {
+        label: 'Havayolu (Kargo Uçağı)',
+        speedKmh: 870,
+        corridorFactor: 1.025, // Hava trafik koridoru payı (+%2.5)
+        fuelPerKmFull: 11.8,   // Geniş gövde kargo uçağı (B777F/A330F ort. ~11.8 L/km Jet-A1)
+        fuelPerTonKmShare: 0.236, // GLEC hava kargo payı (~0.60 kg CO2/ton-km)
+        co2PerLiter: 2.54,     // Jet A-1 kg CO2 / Litre
+        fuelName: 'Jet A-1'
+    },
+    sea: {
+        label: 'Denizyolu (Konteyner Gemisi)',
+        speedKmh: 37,          // ~20 knot ekonomik seyir
+        corridorFactor: 1.0,   // Deniz koridoru waypoint'leri ile gerçek mesafe hesaplanır
+        fuelPerKmFull: 38.0,   // Bölgesel feeder/konteyner gemisi tam sefer ort.
+        fuelPerTonKmShare: 0.0052, // ~16 g CO2 / ton-km yük payı
+        co2PerLiter: 3.11,     // Deniz yakıtı (VLSFO/MGO) kg CO2 / Litre
+        fuelName: 'Marine Fuel (VLSFO)'
+    },
+    road: {
+        label: 'Karayolu (13.60m Tır)',
+        speedKmh: 75,
+        corridorFactor: 1.24,  // Gerçek yol kıvrım faktörü (OSRM yoksa)
+        fuelPerKmFull: 0.32,   // 40 ton tır ort. 32 L / 100 km
+        fuelPerTonKmShare: 0.022, // Yük payı L / ton-km (~0.059 kg CO2/ton-km)
+        co2PerLiter: 2.68,     // Euro 6 Motorin kg CO2 / Litre
+        fuelName: 'Motorin (Dizel)'
+    }
+};
+
+document.addEventListener('DOMContentLoaded', async () => {
+    // file:// üzerinden açıldıysa Ana Sisteme Dön bağlantısını optiroute_web.html'e yönlendir
+    if (window.location.protocol === 'file:') {
+        document.getElementById('backToMainLink').href = 'optiroute_web.html';
+    }
+
+    initMap();
+    await loadWorldPoints();
+    bindUiEvents();
+    applyPreset('esb_syd');
+});
+
+function initMap() {
+    map = L.map('quickMap', { worldCopyJump: true }).setView([25, 45], 2);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+        attribution: '© Esri, DeLorme, NAVTEQ | OptiRoute Yeşil Lojistik',
+        maxZoom: 18
+    }).addTo(map);
+    routeLayerGroup = L.layerGroup().addTo(map);
+
+    map.on('click', (e) => {
+        const lat = Number(e.latlng.lat.toFixed(4));
+        const lng = Number(e.latlng.lng.toFixed(4));
+        const customPt = {
+            id: 'custom_' + Date.now(),
+            name: `Harita Noktası (${lat}, ${lng})`,
+            city: 'Özel Koordinat',
+            country_code: 'MAP',
+            country: 'Harita',
+            lat,
+            lng,
+            type: 'depot',
+            size: 'L'
+        };
+        allPoints.unshift(customPt);
+        // En son boş veya ara durak ekle
+        const midIdx = stopSlots.length - 1;
+        stopSlots.splice(midIdx, 0, { uid: 'slot_' + Date.now(), role: 'mid', point: customPt });
+        renderStopSlots();
+        calculateRoute();
+    });
+}
+
+async function loadWorldPoints() {
+    const badge = document.getElementById('datasetBadge');
+    if (window.location.protocol !== 'file:') {
+        try {
+            const resp = await fetch('/api/world-points');
+            const data = await resp.json();
+            if (data.success && Array.isArray(data.points) && data.points.length > 0) {
+                allPoints = data.points;
+                badge.innerHTML = `<i class="fa-solid fa-database"></i> ${allPoints.length} Küresel Nokta Aktif (Canlı API + 3.662 Pub.150 Arama)`;
+                return;
+            }
+        } catch (err) {
+            console.warn('API erişilemedi, yerleşik veri kullanılıyor:', err);
+        }
+    }
+    badge.innerHTML = `<i class="fa-solid fa-database"></i> ${allPoints.length} Yerleşik Havalimanı, Liman &amp; Depo Hazır`;
+}
+
+function findPoint(keyword) {
+    const kw = keyword.toLowerCase();
+    return allPoints.find(p =>
+        (p.iata && p.iata.toLowerCase() === kw) ||
+        p.name.toLowerCase().includes(kw) ||
+        (p.city && p.city.toLowerCase().includes(kw))
+    ) || allPoints[0];
+}
+
+function applyPreset(name) {
+    if (name === 'esb_syd') {
+        setMode('air', false);
+        stopSlots = [
+            { uid: 'start', role: 'start', point: findPoint('esb') },
+            { uid: 'end', role: 'end', point: findPoint('syd') }
+        ];
+    } else if (name === 'mersin_rot') {
+        setMode('sea', false);
+        stopSlots = [
+            { uid: 'start', role: 'start', point: findPoint('mersin') },
+            { uid: 'end', role: 'end', point: findPoint('rotterdam') }
+        ];
+    }
+    renderStopSlots();
+    calculateRoute();
+}
+
+function bindUiEvents() {
+    document.querySelectorAll('.filter-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.filter-pill').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            activeKind = btn.dataset.kind;
+        });
+    });
+
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => setMode(btn.dataset.mode, true));
+    });
+
+    document.getElementById('addStopBtn').addEventListener('click', () => {
+        const endIdx = stopSlots.length - 1;
+        const defaultMid = findPoint('dxb') || allPoints[1];
+        stopSlots.splice(endIdx, 0, { uid: 'mid_' + Date.now(), role: 'mid', point: defaultMid });
+        renderStopSlots();
+        calculateRoute();
+    });
+
+    document.getElementById('swapBtn').addEventListener('click', () => {
+        if (stopSlots.length < 2) return;
+        const first = stopSlots[0].point;
+        stopSlots[0].point = stopSlots[stopSlots.length - 1].point;
+        stopSlots[stopSlots.length - 1].point = first;
+        renderStopSlots();
+        calculateRoute();
+    });
+
+    document.getElementById('presetEsbSydBtn').addEventListener('click', () => applyPreset('esb_syd'));
+    document.getElementById('presetMersinRotBtn').addEventListener('click', () => applyPreset('mersin_rot'));
+    document.getElementById('calcBtn').addEventListener('click', calculateRoute);
+    document.getElementById('cargoTonInput').addEventListener('change', calculateRoute);
+    document.getElementById('calcScaleSelect').addEventListener('change', calculateRoute);
+
+    // Dışarı tıklayınca açık arama listelerini kapat
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.picker-wrap')) {
+            document.querySelectorAll('.dropdown-list.open').forEach(el => el.classList.remove('open'));
+        }
+    });
+}
+
+function setMode(mode, recalc) {
+    activeMode = mode;
+    document.querySelectorAll('.mode-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.mode === mode);
+    });
+    if (recalc) calculateRoute();
+}
+
+function formatPointLabel(p) {
+    if (!p) return '';
+    const code = p.iata ? `[${p.iata}] ` : '';
+    const icon = p.type === 'airport' ? '✈️' : (p.type === 'port' ? '⚓' : '🏭');
+    return `${icon} ${code}${p.name} (${p.country || p.country_code})`;
+}
+
+function renderStopSlots() {
+    const stack = document.getElementById('stopsStack');
+    stack.innerHTML = '';
+
+    stopSlots.forEach((slot, idx) => {
+        const isStart = idx === 0;
+        const isEnd = idx === stopSlots.length - 1;
+        const title = isStart ? 'A Noktası (Başlangıç / Çıkış)' : (isEnd ? 'B Noktası (Varış / Teslimat)' : `Ara Durak #${idx}`);
+        const dotClass = isStart ? 'dot-a' : (isEnd ? 'dot-b' : 'dot-mid');
+
+        const box = document.createElement('div');
+        box.className = 'stop-box';
+        box.innerHTML = `
+            <div class="stop-box-header">
+                <span class="stop-tag"><span class="${dotClass}"></span> ${title}</span>
+                ${(!isStart && !isEnd) ? `<button class="btn btn-sm btn-danger remove-stop-btn"><i class="fa-solid fa-xmark"></i> Sil</button>` : ''}
+            </div>
+            <div class="picker-wrap">
+                <input type="text" class="picker-input" value="${formatPointLabel(slot.point)}" placeholder="Şehir, IATA kodu, liman veya ülke ara...">
+                <button type="button" class="picker-clear" title="Temizle & Ara"><i class="fa-solid fa-magnifying-glass"></i></button>
+                <div class="dropdown-list"></div>
+            </div>
+            <div class="selected-meta">
+                <span>Koordinat: ${slot.point.lat}, ${slot.point.lng}</span>
+                <span>Tip: ${slot.point.type === 'airport' ? 'Havalimanı' : (slot.point.type === 'port' ? 'Liman' : 'Depo/Nokta')}</span>
+            </div>
+        `;
+
+        if (!isStart && !isEnd) {
+            box.querySelector('.remove-stop-btn').addEventListener('click', () => {
+                stopSlots.splice(idx, 1);
+                renderStopSlots();
+                calculateRoute();
+            });
+        }
+
+        const input = box.querySelector('.picker-input');
+        const listEl = box.querySelector('.dropdown-list');
+        const clearBtn = box.querySelector('.picker-clear');
+
+        const openSearch = async (queryText) => {
+            const q = (queryText || '').trim().toLowerCase();
+            let candidates = allPoints.filter(p => activeKind === 'all' || p.type === activeKind);
+
+            // Canlı Flask API üzerinden 3.662 limanın tamamında ara
+            if (q.length >= 2 && window.location.protocol !== 'file:') {
+                try {
+                    const r = await fetch(`/api/world-points?q=${encodeURIComponent(q)}&kind=${activeKind}`);
+                    const d = await r.json();
+                    if (d.success && Array.isArray(d.points) && d.points.length > 0) {
+                        candidates = d.points;
+                    }
+                } catch (_) {}
+            } else if (q) {
+                candidates = candidates.filter(p =>
+                    p.name.toLowerCase().includes(q) ||
+                    (p.city && p.city.toLowerCase().includes(q)) ||
+                    (p.iata && p.iata.toLowerCase().includes(q)) ||
+                    (p.country && p.country.toLowerCase().includes(q)) ||
+                    (p.country_code && p.country_code.toLowerCase().includes(q))
+                );
+            }
+
+            listEl.innerHTML = '';
+            const shown = candidates.slice(0, 60);
+            if (shown.length === 0) {
+                listEl.innerHTML = `<div class="dropdown-item"><span>Eşleşen nokta bulunamadı</span></div>`;
+            } else {
+                shown.forEach(pt => {
+                    const item = document.createElement('div');
+                    item.className = 'dropdown-item';
+                    const badge = pt.type === 'airport' ? `✈️ ${pt.iata || ''}` : (pt.type === 'port' ? `⚓ ${pt.size || ''}` : '🏭');
+                    item.innerHTML = `<span>${pt.name}</span><small>${badge} · ${pt.country || pt.country_code}</small>`;
+                    item.addEventListener('click', () => {
+                        slot.point = pt;
+                        listEl.classList.remove('open');
+                        renderStopSlots();
+                        calculateRoute();
+                    });
+                    listEl.appendChild(item);
+                });
+            }
+            listEl.classList.add('open');
+        };
+
+        input.addEventListener('focus', () => {
+            input.select();
+            openSearch('');
+        });
+        input.addEventListener('input', () => openSearch(input.value));
+        clearBtn.addEventListener('click', () => {
+            input.value = '';
+            input.focus();
+            openSearch('');
+        });
+
+        stack.appendChild(box);
+    });
+}
+
+function haversineKm(lat1, lng1, lat2, lng2) {
+    const R = 6371.0;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLng = (lng2 - lng1) * Math.PI / 180;
+    const a = Math.sin(dLat / 2) ** 2 +
+              Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+              Math.sin(dLng / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function isOverseasPair(a, b) {
+    const points = [a, b];
+    const inAmericas = p => p.lng < -25;
+    const inOceania = p => p.lat < 0 && p.lng > 95;
+    const inJapanIsland = p => p.lng > 128 && p.lat > 25 && p.lat < 46;
+    const inUK = p => p.lng > -11 && p.lng < 2 && p.lat > 49.5 && p.lat < 61;
+
+    if (inAmericas(a) !== inAmericas(b)) return 'Kıtalararası okyanus bariyeri (Amerika ↔ Avrasya)';
+    if (inOceania(a) !== inOceania(b)) return 'Okyanus ötesi bariyeri (Avustralya/Okyanusya)';
+    if (inJapanIsland(a) !== inJapanIsland(b)) return 'Ada ülkesi deniz bariyeri (Japonya)';
+    if (inUK(a) !== inUK(b) && Math.abs(a.lng - b.lng) > 15) return 'Deniz geçişi bariyeri';
+    return null;
+}
+
+// Denizyolu için kara üstünden uçmaması adına temel deniz geçidi ara noktaları
+function buildSeaCorridorWaypoints(a, b) {
+    const pts = [[a.lat, a.lng]];
+    const dLon = Math.abs(b.lng - a.lng);
+    const medToEast = (a.lng > 10 && a.lng < 42 && a.lat > 30 && a.lat < 47) && (b.lng > 45 || b.lat < 10);
+    const eastToMed = (b.lng > 10 && b.lng < 42 && b.lat > 30 && b.lat < 47) && (a.lng > 45 || a.lat < 10);
+
+    if (medToEast) {
+        if (a.lat > 39.5 && a.lng > 26 && a.lng < 31) pts.push([40.1, 26.3], [36.2, 27.5]); // Çanakkale/Ege
+        pts.push([31.26, 32.30]); // Süveyş Kuzey
+        pts.push([29.96, 32.55]); // Süveyş Güney
+        pts.push([12.60, 43.35]); // Bab el-Mandeb
+        if (b.lng > 95) {
+            pts.push([5.95, 80.50]);  // Sri Lanka güneyi
+            pts.push([1.26, 103.82]); // Malakka / Singapur Boğazı
+        }
+        if (b.lat < -15 && b.lng > 135) {
+            pts.push([-10.5, 142.2]); // Torres / Kuzey Avustralya geçişi veya Batı Avustralya
+        }
+    } else if (eastToMed) {
+        if (a.lng > 95) {
+            pts.push([1.26, 103.82], [5.95, 80.50]);
+        }
+        pts.push([12.60, 43.35], [29.96, 32.55], [31.26, 32.30]);
+    } else if ((a.lng > 10 && b.lng < -25) || (b.lng > 10 && a.lng < -25)) {
+        // Akdeniz -> Atlantik (Cebelitarık)
+        if ((a.lng > 12 && a.lat > 30) || (b.lng > 12 && b.lat > 30)) {
+            pts.push([35.95, -5.60]); // Cebelitarık
+        }
+    } else if (a.lng > 20 && a.lng < 38 && b.lng < 15 && b.lat > 45) {
+        // Türkiye -> Kuzey Avrupa
+        if (a.lat > 39.5) pts.push([40.1, 26.3]);
+        pts.push([36.0, 14.5], [35.95, -5.60], [43.5, -9.5], [50.0, -3.5]);
+    }
+
+    pts.push([b.lat, b.lng]);
+    return pts;
+}
+
+function buildGreatCircleArc(a, b, steps = 40) {
+    const coords = [];
+    for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        coords.push([a.lat + (b.lat - a.lat) * t, a.lng + (b.lng - a.lng) * t]);
+    }
+    return coords;
+}
+
+function formatDuration(hoursFloat) {
+    const totalMins = Math.round(hoursFloat * 60);
+    const days = Math.floor(totalMins / (24 * 60));
+    const remMins = totalMins % (24 * 60);
+    const hrs = Math.floor(remMins / 60);
+    const mins = remMins % 60;
+    if (days > 0) return `${days} gün ${hrs} sa ${mins} dk`;
+    return `${hrs} sa ${mins} dk`;
+}
+
+function calculateRoute() {
+    if (stopSlots.length < 2) return;
+
+    const params = MODE_PARAMS[activeMode];
+    const cargoTons = Math.max(0.5, parseFloat(document.getElementById('cargoTonInput').value) || 20);
+    const scale = document.getElementById('calcScaleSelect').value;
+
+    let totalDistKm = 0;
+    let totalDurHours = 0;
+    let totalFuelL = 0;
+    let totalCo2Kg = 0;
+    const roadWarnings = [];
+
+    routeLayerGroup.clearLayers();
+    const allCoordsForBounds = [];
+    const tbody = document.getElementById('legsTableBody');
+    tbody.innerHTML = '';
+
+    for (let i = 0; i < stopSlots.length - 1; i++) {
+        const fromPt = stopSlots[i].point;
+        const toPt = stopSlots[i + 1].point;
+
+        let polyCoords = [];
+        let legDistKm = 0;
+
+        if (activeMode === 'sea') {
+            polyCoords = buildSeaCorridorWaypoints(fromPt, toPt);
+            for (let k = 0; k < polyCoords.length - 1; k++) {
+                legDistKm += haversineKm(polyCoords[k][0], polyCoords[k][1], polyCoords[k + 1][0], polyCoords[k + 1][1]);
+            }
+            if (polyCoords.length === 2) legDistKm *= 1.18; // Açık deniz manevra payı
+        } else {
+            polyCoords = buildGreatCircleArc(fromPt, toPt, activeMode === 'air' ? 45 : 8);
+            legDistKm = haversineKm(fromPt.lat, fromPt.lng, toPt.lat, toPt.lng) * params.corridorFactor;
+        }
+
+        if (activeMode === 'road') {
+            const barrier = isOverseasPair(fromPt, toPt);
+            if (barrier) roadWarnings.push(`Bacak ${i + 1} (${fromPt.name} → ${toPt.name}): ${barrier}`);
+        }
+
+        const legHours = legDistKm / params.speedKmh;
+        const legFuelL = scale === 'vehicle'
+            ? legDistKm * params.fuelPerKmFull
+            : legDistKm * cargoTons * params.fuelPerTonKmShare;
+        const legCo2Kg = legFuelL * params.co2PerLiter;
+
+        totalDistKm += legDistKm;
+        totalDurHours += legHours;
+        totalFuelL += legFuelL;
+        totalCo2Kg += legCo2Kg;
+
+        // Haritaya çizgi ekle
+        const lineColor = activeMode === 'air' ? '#38bdf8' : (activeMode === 'sea' ? '#34d399' : '#fbbf24');
+        L.polyline(polyCoords, {
+            color: lineColor,
+            weight: 3.5,
+            opacity: 0.9,
+            dashArray: activeMode === 'air' ? '8, 6' : (activeMode === 'sea' ? '5, 5' : null)
+        }).addTo(routeLayerGroup);
+
+        polyCoords.forEach(c => allCoordsForBounds.push(c));
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td>#${i + 1}</td>
+            <td><strong>${fromPt.name}</strong> → <strong>${toPt.name}</strong></td>
+            <td>${Math.round(legDistKm).toLocaleString('tr-TR')} km</td>
+            <td>${formatDuration(legHours)}</td>
+            <td>${Math.round(legCo2Kg).toLocaleString('tr-TR')} kg <span style="color:var(--text-muted)">(${(legCo2Kg / 1000).toFixed(2)} t)</span></td>
+            <td>${Math.round(legFuelL).toLocaleString('tr-TR')} L</td>
+        `;
+        tbody.appendChild(tr);
+    }
+
+    // İşaretçiler (Markerlar)
+    stopSlots.forEach((slot, idx) => {
+        const pt = slot.point;
+        const isStart = idx === 0;
+        const isEnd = idx === stopSlots.length - 1;
+        const bg = isStart ? '#10b981' : (isEnd ? '#38bdf8' : '#fbbf24');
+        const label = isStart ? 'A' : (isEnd ? 'B' : String(idx));
+
+        const markerIcon = L.divIcon({
+            className: 'custom-pin',
+            html: `<div style="background:${bg};color:#022c22;font-weight:800;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.5);font-size:12px;">${label}</div>`,
+            iconSize: [26, 26],
+            iconAnchor: [13, 13]
+        });
+
+        L.marker([pt.lat, pt.lng], { icon: markerIcon })
+            .bindPopup(`<b>${label}: ${pt.name}</b><br>${pt.country || ''} (${pt.lat}, ${pt.lng})`)
+            .addTo(routeLayerGroup);
+    });
+
+    if (allCoordsForBounds.length > 0) {
+        map.fitBounds(allCoordsForBounds, { padding: [45, 45], maxZoom: 6 });
+    }
+
+    // Uyarı bandı
+    const warnBox = document.getElementById('roadWarning');
+    if (roadWarnings.length > 0) {
+        warnBox.style.display = 'block';
+        warnBox.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> <strong>Karayolu Bağlantı Uyarısı:</strong> Seçtiğiniz noktalar arasında kesintisiz karayolu bulunmuyor (${roadWarnings[0]}). Gerçekçi hesaplama için üstten <strong>Havayolu</strong> veya <strong>Denizyolu</strong> seçebilirsiniz; alttaki değerler referans amaçlı kuş uçuşu x1.24 üzerinden gösterilmiştir.`;
+    } else {
+        warnBox.style.display = 'none';
+    }
+
+    // 4 KPI Kartını Güncelle
+    const nmDist = Math.round(totalDistKm * 0.539957);
+    document.getElementById('kpiDistance').textContent = `${Math.round(totalDistKm).toLocaleString('tr-TR')} km`;
+    document.getElementById('kpiDistanceSub').textContent = `${nmDist.toLocaleString('tr-TR')} Deniz/Hava Mili (NM) · ${stopSlots.length - 1} Bacak`;
+
+    document.getElementById('kpiDuration').textContent = formatDuration(totalDurHours);
+    document.getElementById('kpiDurationSub').textContent = `Hava değişimleri hariç · Ort. ${params.speedKmh} km/sa`;
+
+    if (totalCo2Kg >= 1000) {
+        document.getElementById('kpiCo2').textContent = `${(totalCo2Kg / 1000).toLocaleString('tr-TR', { maximumFractionDigits: 2 })} ton CO₂`;
+        document.getElementById('kpiCo2Sub').textContent = `${Math.round(totalCo2Kg).toLocaleString('tr-TR')} kg (${params.co2PerLiter} kg CO₂ / L)`;
+    } else {
+        document.getElementById('kpiCo2').textContent = `${Math.round(totalCo2Kg).toLocaleString('tr-TR')} kg CO₂`;
+        document.getElementById('kpiCo2Sub').textContent = `${params.co2PerLiter} kg CO₂ / L (${params.fuelName})`;
+    }
+
+    document.getElementById('kpiFuel').textContent = `${Math.round(totalFuelL).toLocaleString('tr-TR')} Litre`;
+    const rateLabel = scale === 'vehicle'
+        ? `${params.fuelPerKmFull} L/km (Tam Sefer · ${params.fuelName})`
+        : `${cargoTons} ton yük payı · ${params.fuelPerTonKmShare} L/ton·km`;
+    document.getElementById('kpiFuelSub').textContent = rateLabel;
+
+    document.getElementById('routeSummaryBadge').textContent = `${params.label} · ${stopSlots[0].point.name} → ${stopSlots[stopSlots.length - 1].point.name}`;
+    document.getElementById('formulaNote').textContent = `Referans: ${params.label}, ${params.speedKmh} km/sa sabit seyir, hava şartları/rötar hariç`;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OptiRoute AI | OSTİM Teknik Lojistik & Harvard CS50 AI</title>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sol Kontrol Paneli -->
+        <aside class="sidebar">
+            <header class="sidebar-header">
+                <div class="logo-area">
+                    <i class="fa-solid fa-leaf logo-icon"></i>
+                    <div>
+                        <h2>OptiRoute AI</h2>
+                        <span class="sub-badge">OSTİM Lojistik × CS50 AI (Yeşil Lojistik)</span>
+                    </div>
+                </div>
+                <div class="phase-badge">
+                    <span class="pulse-dot"></span> 3 Bacaklı Çok Modlu Zincir & Ekipman Kısıtları
+                </div>
+            </header>
+
+            <!-- Navigasyon Sekmeleri -->
+            <div class="main-tabs">
+                <button id="tabFleetBtn" class="tab-btn">
+                    <i class="fa-solid fa-truck-ramp-box"></i> Şehir İçi Filo (CVRP)
+                </button>
+                <button id="tabMultimodalBtn" class="tab-btn active">
+                    <i class="fa-solid fa-earth-americas"></i> 3 Bacaklı Küresel Zincir
+                </button>
+                <button id="tabPortfolioBtn" class="tab-btn">
+                    <i class="fa-solid fa-book-bookmark"></i> Geliştirme & Patent
+                </button>
+                <a href="/hizli-hesapla" class="tab-btn" style="text-decoration:none; display:inline-flex; align-items:center; justify-content:center; gap:5px; color:#34d399; border-color:rgba(52,211,153,0.4);">
+                    <i class="fa-solid fa-bolt"></i> Hızlı A→B Hesapla
+                </a>
+            </div>
+
+            <!-- SEKME 1: Filo & Rota Optimizasyonu -->
+            <div id="fleetTabContent" class="sidebar-content" style="display: none;">
+                <section class="panel-section">
+                    <h3><i class="fa-solid fa-network-wired"></i> Optimizasyon Modu</h3>
+                    <div class="mode-selector">
+                        <button id="optModeCvrp" class="mode-btn active"><i class="fa-solid fa-truck-moving"></i> Akıllı Filo (CVRP)</button>
+                        <button id="optModeSingle" class="mode-btn"><i class="fa-solid fa-truck"></i> Tek Araç (TSP)</button>
+                    </div>
+
+                    <div id="singleVehicleGroup" class="form-group" style="display: none; margin-top: 10px;">
+                        <label for="vehicleSelect">Araç Tipi:</label>
+                        <select id="vehicleSelect" class="custom-select"></select>
+                    </div>
+
+                    <div class="checkbox-group" style="margin-top: 8px;">
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="roundtripToggle" checked>
+                            <span class="slider"></span>
+                        </label>
+                        <span>Depoya Dönüş (Ring Seferi)</span>
+                    </div>
+                </section>
+
+                <section class="panel-section">
+                    <h3><i class="fa-solid fa-map-location-dot"></i> Durak ve Yük Belirleme</h3>
+                    <div class="mode-selector">
+                        <button id="modeDepotBtn" class="mode-btn"><i class="fa-solid fa-warehouse"></i> Depo Belirle</button>
+                        <button id="modeDeliveryBtn" class="mode-btn active"><i class="fa-solid fa-box"></i> Teslimat Ekle</button>
+                    </div>
+
+                    <div class="form-group" style="margin-top: 8px;">
+                        <label for="newCargoType">Eklenecek Yükün Tipi:</label>
+                        <select id="newCargoType" class="custom-select">
+                            <option value="Kuru Yük (Paletli)">📦 Standart Kuru Yük (Tenteli / Mega Dorse)</option>
+                            <option value="Soğuk Zincir (Bozulabilir)">❄️ Soğuk Zincir (Frigorifik Dorse Zorunlu)</option>
+                            <option value="Hassas / Kırılgan">⚠️ Hassas & Kırılgan Yük</option>
+                            <option value="Ağır Yük (Endüstriyel)">🏗️ Ağır Sanayi / Sal Dorse (Açık Kasa)</option>
+                        </select>
+                    </div>
+
+                    <div class="quick-actions">
+                        <button id="loadSampleBtn" class="btn btn-secondary"><i class="fa-solid fa-vial"></i> Örnek Ankara Senaryosu</button>
+                        <button id="clearAllBtn" class="btn btn-outline-danger"><i class="fa-solid fa-trash-can"></i> Temizle</button>
+                    </div>
+                </section>
+
+                <button id="optimizeBtn" class="btn btn-primary btn-block"><i class="fa-solid fa-wand-magic-sparkles"></i> Filo Rotasını Optimize Et</button>
+
+                <div id="cvrpOverseasAlert" class="status-alert" style="display:none; margin-top:12px; padding:12px; border-radius:10px; background:rgba(248,113,113,0.14); border:1px solid rgba(248,113,113,0.45); color:#fecaca; font-size:0.84rem; line-height:1.45;">
+                    <div id="cvrpOverseasMsg" style="margin-bottom:10px;"></div>
+                    <button id="transferToMultimodalBtn" type="button" class="btn btn-primary btn-block" style="background:linear-gradient(135deg,#10b981,#059669);">
+                        <i class="fa-solid fa-earth-americas"></i> 3 Bacaklı Küresel Zincire Aktar
+                    </button>
+                </div>
+
+                <section id="resultsSection" class="panel-section results-box" style="display: none;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                        <h3><i class="fa-solid fa-chart-line"></i> Filo Özeti</h3>
+                        <button id="openManifestBtn" class="btn btn-accent btn-sm"><i class="fa-solid fa-file-invoice"></i> Sevk İrsaliyesi (PDF)</button>
+                    </div>
+
+                    <div class="metrics-grid">
+                        <div class="metric-card"><span class="metric-label">Görevli Araç</span><span id="metricVehicles" class="metric-val">-</span></div>
+                        <div class="metric-card"><span class="metric-label">Toplam Mesafe</span><span id="metricDistance" class="metric-val">- km</span></div>
+                        <div class="metric-card"><span class="metric-label">Toplam Yakıt</span><span id="metricFuel" class="metric-val">- L</span></div>
+                        <div class="metric-card"><span class="metric-label">Taşınan Yük</span><span id="metricCargo" class="metric-val">- kg</span></div>
+                    </div>
+                    <div id="fleetCardsContainer" class="fleet-cards-container"></div>
+                </section>
+
+                <section class="panel-section">
+                    <h3><i class="fa-solid fa-list-check"></i> Noktalar (<span id="stopCount">0</span>)</h3>
+                    <ul id="stopsList" class="stops-list"><li class="empty-state">Henüz durak eklenmedi.</li></ul>
+                </section>
+            </div>
+
+            <!-- SEKME 2: 3 Bacaklı Küresel Zincir (Ön Taşıma -> Ana Taşıma -> Son Taşıma) -->
+            <div id="multimodalTabContent" class="sidebar-content" style="display: flex;">
+                <section class="panel-section green-intro-box">
+                    <h3><i class="fa-solid fa-anchor"></i> 3 Bacaklı Küresel Rota Zinciri</h3>
+                    <p class="section-desc">Kıtalararası sevkiyatlarda kesintisiz karayolu bağlantısı yoksa sistem karayolunu reddeder ve <b>Ön Taşıma (Konteyner Şasisi) + Okyanus Gemisi/Uçak + Son Taşıma</b> zincirini hesaplar.</p>
+                    <button id="toggleHubsBtn" class="btn btn-secondary btn-block">
+                        <i class="fa-solid fa-globe"></i> Liman & Havalimanlarını Haritada Göster
+                    </button>
+                </section>
+
+                <section class="panel-section">
+                    <h3><i class="fa-solid fa-route"></i> Sevkiyat Parametreleri</h3>
+                    
+                    <div class="form-group">
+                        <label>1. Çıkış Deposu (Origin):</label>
+                        <input type="text" id="multiOriginInput" class="custom-input" value="OSTİM Lojistik Merkezi (Ankara)" readonly>
+                    </div>
+
+                    <div class="form-group">
+                        <label>2. Hedef Nokta (Kıtalararası / Denizaşırı - 53 Küresel Merkez):</label>
+                        <select id="globalDestinationSelect" class="custom-select">
+                            <option value="dest_melbourne">🇦🇺 Melbourne, Avustralya (Okyanusya)</option>
+                            <option value="dest_sydney">🇦🇺 Sydney, Avustralya (Okyanusya)</option>
+                            <option value="dest_boston">🇺🇸 Boston, ABD (Kuzey Amerika)</option>
+                            <option value="dest_newyork">🇺🇸 New York / NJ, ABD (Kuzey Amerika)</option>
+                            <option value="dest_tokyo">🇯🇵 Tokyo, Japonya (Doğu Asya)</option>
+                            <option value="dest_shanghai">🇨🇳 Şanghay, Çin (Doğu Asya)</option>
+                            <option value="dest_rotterdam">🇳🇱 Rotterdam, Hollanda (Avrupa)</option>
+                            <option value="dest_dubai">🇦🇪 Dubai / Jebel Ali, BAE (Ortadoğu)</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>3. Tercih Edilen Taşıma Modu:</label>
+                        <select id="transportModeSelect" class="custom-select">
+                            <option value="sea_container">🚢 Multimodal Konteyner (Konteyner Şasi + Okyanus Gemisi + Son Taşıma)</option>
+                            <option value="air_freight">✈️ Multimodal Hava Kargo (Ekspres Kamyon + Kargo Uçağı + Son Taşıma)</option>
+                            <option value="pure_road">🚛 Sadece Karayolu (Tır) [Okyanusta Reddedilir!]</option>
+                        </select>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                        <div class="form-group">
+                            <label>Brüt Ağırlık (kg):</label>
+                            <input type="number" id="multiGrossWeight" class="custom-input" value="24000" step="500">
+                        </div>
+                        <div class="form-group">
+                            <label>Yük Hacmi (m³):</label>
+                            <input type="number" id="multiVolume" class="custom-input" value="75" step="5">
+                        </div>
+                    </div>
+
+                    <!-- Ücretlendirilebilir Ağırlık Göstergesi -->
+                    <div id="cwInfoBox" class="chargeable-weight-box">
+                        <span>📊 <b>Ücretlendirilebilir Ağırlık:</b></span>
+                        <div id="cwDetailsText" style="margin-top: 4px; color: #d1fae5;">Hacimsel kıyaslama bekleniyor...</div>
+                    </div>
+
+                    <button id="calculate3LegBtn" class="btn btn-primary btn-block" style="margin-top: 10px;">
+                        <i class="fa-solid fa-network-wired"></i> 3 Bacaklı Zinciri Hesapla
+                    </button>
+                </section>
+
+                <!-- Karayolu Reddi Uyarısı (Gizli başlar) -->
+                <div id="roadRejectionAlert" class="rejection-alert" style="display: none;">
+                    <i class="fa-solid fa-triangle-exclamation" style="font-size: 1.5rem;"></i>
+                    <div>
+                        <strong style="color: #fff;">Kesintisiz Karayolu Bağlantısı Yok!</strong>
+                        <p id="rejectionReasonText" style="margin-top: 2px;"></p>
+                    </div>
+                </div>
+
+                <!-- 3 Bacaklı Rota Sonuçları -->
+                <section id="threeLegResultsSection" class="panel-section results-box" style="display: none;">
+                    <div class="tree-badge-card">
+                        <div class="tree-icon-box"><i class="fa-solid fa-tree"></i></div>
+                        <div>
+                            <span class="tree-title">Yeşil Lojistik İklim Raporu</span>
+                            <p id="threeLegTreeMessage" class="tree-desc">-</p>
+                        </div>
+                    </div>
+
+                    <h4 style="margin: 10px 0 6px 0; font-size: 0.85rem; color: #a7f3d0;"><i class="fa-solid fa-bars-staggered"></i> Rota Zinciri Adımları (3 Bacak):</h4>
+                    <div id="threeLegCardsList"></div>
+                </section>
+            </div>
+
+            <!-- SEKME 3: Geliştirme Günlüğü & Patent / Maker Raporu -->
+            <div id="portfolioTabContent" class="sidebar-content" style="display: none;">
+                <section class="panel-section patent-box">
+                    <h3><i class="fa-solid fa-certificate"></i> Girişimcilik & Patent Özeti</h3>
+                    <p class="section-desc">Bu proje; <b>OSTİM Teknik Üniversitesi Lojistik Bölümü</b> sektörel kısıtları ile <b>Harvard CS50 AI</b> arama algoritmalarının patentlenebilir entegrasyonudur.</p>
+                    <div class="patent-metric-badge">
+                        <i class="fa-solid fa-lightbulb"></i>
+                        <div>
+                            <b>İnovasyon Alanı:</b>
+                            <span>Çok Modlu 3 Bacaklı Zincir & Green Deal CVRP</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- KULLANICININ İSTEDİĞİ GELİŞTİRME GÜNLÜĞÜ -->
+                <section class="panel-section">
+                    <h3><i class="fa-solid fa-clipboard-check"></i> Geliştirme Günlüğü: Neler Yaşadık & Nasıl Çözdük?</h3>
+                    <div class="changelog-box">
+                        <div class="changelog-item">
+                            <b>1. File:// ve Flask Ayrımı:</b><br>
+                            <i>Sorun:</i> `templates/index.html` doğrudan çift tıklanarak açıldığında arka plan sunucusu olmadığı için API'ler çalışmadı.<br>
+                            <span>Çözüm:</span> Hem 1-tıkla sunucuyu açan <code>baslat.bat</code> hem de istemci tarafında bağımsız çalışan <code>optiroute_web.html</code> geliştirildi.
+                        </div>
+                        <div class="changelog-item">
+                            <b>2. OpenStreetMap 403 Access Block Hatası:</b><br>
+                            <i>Sorun:</i> OSM resmi karo sunucuları yerel dosya ve localhost isteklerine 403 Access Block bastı.<br>
+                            <span>Çözüm:</span> Kurumsal ve filigransız <b>Esri World Street Map</b> ve <b>OSM Fransa CDN</b> entegre edildi.
+                        </div>
+                        <div class="changelog-item">
+                            <b>3. CartoDB "API Key Required" Filigranı:</b><br>
+                            <i>Sorun:</i> CartoDB ücretsiz karolara filigran eklemeye başladı.<br>
+                            <span>Çözüm:</span> API anahtarı istemeyen temiz Esri ve OSM-FR katmanları varsayılan yapıldı.
+                        </div>
+                        <div class="changelog-item">
+                            <b>4. Kıtalararası Tır Hatası (Avustralya / Okyanus Aşımı):</b><br>
+                            <i>Sorun:</i> Melbourne gibi okyanus ötesi hedeflere karayoluyla gidilmeye çalışıldı.<br>
+                            <span>Çözüm:</span> Kesintisiz karayolu olmayan noktalarda karayolu modu reddedildi; <b>Ön Taşıma (Konteyner Şasi) + Okyanus Gemisi + Son Taşıma</b> 3 bacaklı zinciri kuruldu.
+                        </div>
+                        <div class="changelog-item">
+                            <b>5. Teknik Ekipman ve Chargeable Weight Standartları:</b><br>
+                            <i>Çözüm:</i> <code>equipment_specs.json</code> verisi ile dorse hacimleri (Tenteli, Mega, Frigo, Şasi) ve 1m³=333kg / 1m³=1000kg kuralları tam uygulandı.
+                        </div>
+                    </div>
+                </section>
+
+                <section class="panel-section">
+                    <h3><i class="fa-solid fa-user-astronaut"></i> Geliştirici & Maker Portfolyosu</h3>
+                    <div class="maker-profile-card">
+                        <div class="maker-avatar"><i class="fa-solid fa-graduation-cap"></i></div>
+                        <div>
+                            <strong style="color:#fff; font-size:0.9rem;">OSTİM Teknik Üniversitesi Lojistik</strong>
+                            <p style="font-size:0.75rem; color:#86efac;">Harvard CS50 AI Hafta 0 Öğrencisi</p>
+                            <span class="badge-source" style="margin-top:4px; display:inline-block;">1 Patent Başvurusu · 5 Aktif Proje</span>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <footer class="sidebar-footer">
+                <small>Harvard CS50 AI Hafta 0 × OSTİM Teknik Lojistik (Yeşil Lojistik)</small>
+            </footer>
+        </aside>
+
+        <!-- Harita Alanı -->
+        <main class="map-wrapper">
+            <div id="map"></div>
+            <div class="map-overlay-badge">
+                <i class="fa-solid fa-circle-info"></i>
+                <span id="mapHelpText">3 Bacaklı zinciri hesaplamak için hedefi seçip hesapla butonuna basın.</span>
+            </div>
+            <div id="mapLegend" class="map-legend" style="display: none;">
+                <h4><i class="fa-solid fa-signs-post"></i> Rota Bacakları</h4>
+                <div id="legendItems"></div>
+            </div>
+        </main>
+    </div>
+
+    <!-- SÜRÜCÜ SEVK MANİFESTOSU MODALI -->
+    <div id="manifestModal" class="modal-backdrop" style="display: none;">
+        <div class="manifest-paper">
+            <header class="manifest-header">
+                <div>
+                    <h2>🚚 T.C. LOJİSTİK VE FİLO SEVK İRSALİYESİ</h2>
+                    <small>OptiRoute AI Akıllı Karar Destek ve Dağıtım Manifestosu</small>
+                </div>
+                <div class="manifest-stamp">
+                    <span id="manifestDocNo">MAN-2026-001</span>
+                    <small id="manifestDate">-</small>
+                </div>
+            </header>
+
+            <div class="manifest-summary-grid">
+                <div><b>Çıkış Deposu:</b> <span id="mOrigin">OSTİM Lojistik Merkezi</span></div>
+                <div><b>Görevli Filo:</b> <span id="mFleetCount">2 Araç</span></div>
+                <div><b>Toplam Mesafe:</b> <span id="mTotalDist">- km</span></div>
+                <div><b>Toplam Yük:</b> <span id="mTotalWeight">- kg</span></div>
+            </div>
+
+            <div id="manifestVehiclesContainer"></div>
+
+            <footer class="manifest-footer">
+                <div class="signature-box">
+                    <span>Sevkiyat Yetkilisi Kaşe / İmza</span>
+                    <div class="sign-line"></div>
+                </div>
+                <div class="signature-box">
+                    <span>Sürücü Teslim Alan İmza</span>
+                    <div class="sign-line"></div>
+                </div>
+                <div class="signature-box">
+                    <span>Alıcı / Müşteri Kaşe</span>
+                    <div class="sign-line"></div>
+                </div>
+            </footer>
+
+            <div class="manifest-actions no-print">
+                <button onclick="window.print()" class="btn btn-primary">
+                    <i class="fa-solid fa-print"></i> Yazdır / PDF Olarak Kaydet
+                </button>
+                <button id="closeManifestBtn" class="btn btn-secondary">
+                    Kapat
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
